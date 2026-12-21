@@ -29,5 +29,8 @@
     "@angular/compiler-cli": "^22.3.0",
     "prettier": "^3.8.1",
     "typescript": "~6.0.2"
+  },
+  "engines": {
+    "node": ">=22.12"
   }
 }
