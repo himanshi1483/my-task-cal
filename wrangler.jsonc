@@ -1,0 +1,12 @@
+// Cloudflare Workers (static assets) deploy config.
+// Cloudflare build settings: Build command `npm run build`, Deploy command `npx wrangler deploy`.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "my-task-cal",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist/my-task-cal/browser",
+    // Angular routes like /today and /task/123 are handled in the browser
+    "not_found_handling": "single-page-application"
+  }
+}
