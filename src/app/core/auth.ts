@@ -42,14 +42,17 @@ export class AuthService {
   }
 }
 
+// inject() must run before any await (Angular only allows it synchronously in the guard)
 export const authGuard: CanActivateFn = async () => {
   const auth = inject(AuthService);
+  const router = inject(Router);
   await auth.whenReady();
-  return auth.user() ? true : inject(Router).createUrlTree(['/login']);
+  return auth.user() ? true : router.createUrlTree(['/login']);
 };
 
 export const guestGuard: CanActivateFn = async () => {
   const auth = inject(AuthService);
+  const router = inject(Router);
   await auth.whenReady();
-  return auth.user() ? inject(Router).createUrlTree(['/today']) : true;
+  return auth.user() ? router.createUrlTree(['/today']) : true;
 };
