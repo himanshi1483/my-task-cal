@@ -1,0 +1,21 @@
+import { Routes } from '@angular/router';
+import { authGuard, guestGuard } from './core/auth';
+import { Shell } from './shell/shell';
+
+export const routes: Routes = [
+  { path: 'login', canActivate: [guestGuard], loadComponent: () => import('./features/login/login').then((m) => m.Login) },
+  {
+    path: '',
+    component: Shell,
+    canActivate: [authGuard],
+    children: [
+      { path: 'today', loadComponent: () => import('./features/today/today').then((m) => m.Today) },
+      { path: 'calendar', loadComponent: () => import('./features/calendar/calendar').then((m) => m.Calendar) },
+      { path: 'ideas', loadComponent: () => import('./features/ideas/ideas').then((m) => m.Ideas) },
+      { path: 'settings', loadComponent: () => import('./features/settings/settings').then((m) => m.Settings) },
+      { path: 'task/:id', loadComponent: () => import('./features/editor/editor').then((m) => m.Editor) },
+      { path: '', pathMatch: 'full', redirectTo: 'today' },
+    ],
+  },
+  { path: '**', redirectTo: 'today' },
+];
