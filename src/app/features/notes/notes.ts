@@ -75,7 +75,7 @@ import { VaultSheet } from './vault-sheet';
               @if (n.pinned) { <span class="pin">Pinned</span> }
             </span>
             <span class="preview">{{ n.readable ? preview(n) : 'Unlock to read' }}</span>
-            <span class="date">{{ n.updatedAt | date: 'd MMM' }}</span>
+            <span class="date">{{ n.updatedAt | date: 'd MMM, h:mm a' }}</span>
           </a>
         } @empty {
           <p class="empty">{{ query() ? 'No notes match.' : 'No notes yet. Plain notes for everyday things, locked notes for private details.' }}</p>
@@ -91,17 +91,17 @@ import { VaultSheet } from './vault-sheet';
     :host { display: block; max-width: 760px; margin: 0 auto; }
     .page { padding: 22px 16px 24px; display: flex; flex-direction: column; gap: 14px; }
     .head { display: flex; justify-content: space-between; align-items: center; }
-    h1 { font-size: 32px; font-weight: 600; }
+    h1 { font-size: 32px; font-weight: 400; }
     .vault {
       min-height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid var(--border); background: var(--surface);
-      display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600;
+      display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 400;
     }
     .vault.open { background: var(--hero); color: var(--hero-text); border-color: var(--hero); }
     .new { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-    .new-label { font-size: 13px; font-weight: 600; color: var(--muted); margin-right: 2px; }
+    .new-label { font-size: 13px; font-weight: 400; color: var(--muted); margin-right: 2px; }
     .type {
       min-height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid var(--border); background: var(--surface);
-      display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 500; color: var(--text);
+      display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 400; color: var(--text);
     }
     .type:first-of-type { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
     .type svg { color: var(--time); }
@@ -109,7 +109,7 @@ import { VaultSheet } from './vault-sheet';
     .filters { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: -4px 0; padding: 2px 0; }
     .chip {
       flex-shrink: 0; min-height: 36px; padding: 0 12px; border-radius: 18px; border: 1px solid transparent; background: none;
-      font-size: 13px; font-weight: 500; color: var(--muted); display: inline-flex; align-items: center; gap: 6px;
+      font-size: 13px; font-weight: 400; color: var(--muted); display: inline-flex; align-items: center; gap: 6px;
     }
     .chip[aria-selected='true'] { background: var(--hero); color: var(--hero-text); }
     .count { font-size: 11px; opacity: 0.7; }
@@ -120,10 +120,10 @@ import { VaultSheet } from './vault-sheet';
     .note { border-radius: var(--radius-panel); padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; text-decoration: none; color: var(--text); min-height: 110px; }
     .note.sealed { background: var(--hero); color: var(--hero-text); border-color: var(--hero); }
     .top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
-    .title { font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .title { font-size: 16px; font-weight: 400; display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .lk { flex-shrink: 0; color: var(--time); }
     .sealed .lk { color: var(--hero-time); }
-    .pin { font-size: 11px; font-weight: 600; color: var(--accent); flex-shrink: 0; }
+    .pin { font-size: 11px; font-weight: 400; color: var(--accent); flex-shrink: 0; }
     .preview { font-size: 14px; line-height: 1.45; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; }
     .sealed .preview { color: inherit; opacity: 0.75; }
     .date { margin-top: auto; font-size: 12px; color: var(--muted); }

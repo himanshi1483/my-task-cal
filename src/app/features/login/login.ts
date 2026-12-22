@@ -63,9 +63,9 @@ type Mode = 'signin' | 'signup' | 'reset';
     .wrap { min-height: 100dvh; display: grid; place-items: center; padding: 20px; }
     .panel { width: min(420px, 100%); padding: 32px 24px 24px; display: flex; flex-direction: column; gap: 14px; }
     h1 { font-size: 56px; }
-    h2 { font-size: 20px; font-weight: 600; margin-top: 4px; }
+    h2 { font-size: 20px; font-weight: 400; margin-top: 4px; }
     form { display: flex; flex-direction: column; gap: 8px; }
-    label { font-size: 13px; font-weight: 600; opacity: 0.85; margin-top: 6px; }
+    label { font-size: 13px; font-weight: 400; opacity: 0.85; margin-top: 6px; }
     input {
       min-height: 48px; padding: 0 14px; border-radius: 14px; border: 1px solid transparent;
       background: var(--hero-soft); color: inherit; font-size: 16px; outline: none; width: 100%;
@@ -75,7 +75,7 @@ type Mode = 'signin' | 'signup' | 'reset';
     .pw input { padding-right: 72px; }
     .show {
       position: absolute; right: 4px; top: 4px; height: 40px; padding: 0 12px; border: none; border-radius: 10px;
-      background: transparent; color: var(--hero-time); font-weight: 600; font-size: 14px;
+      background: transparent; color: var(--hero-time); font-weight: 400; font-size: 14px;
     }
     .hint { font-size: 12px; opacity: 0.75; }
     .btn { margin-top: 12px; }
@@ -84,7 +84,7 @@ type Mode = 'signin' | 'signup' | 'reset';
     .alt { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
     .link {
       min-height: var(--tap); padding: 0; border: none; background: none; color: var(--hero-time);
-      font-weight: 600; font-size: 14px; align-self: flex-start;
+      font-weight: 400; font-size: 14px; align-self: flex-start;
     }
   `,
 })

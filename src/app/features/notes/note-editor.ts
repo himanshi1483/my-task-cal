@@ -1,7 +1,8 @@
 import { Component, computed, DestroyRef, effect, inject, input, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { Router } from '@angular/router';
 import type { CheckItem, LoginItem, NoteItem } from '../../core/note-crypto';
-import { NotesStore } from '../../core/notes.store';
+import { isEmptyContent, NotesStore } from '../../core/notes.store';
 import { Checklist } from './checklist';
 import { Passwords } from './passwords';
 import { VaultSheet } from './vault-sheet';
@@ -9,7 +10,7 @@ import { VaultSheet } from './vault-sheet';
 /** Edit a note. Autosaves; locked notes are encrypted on this device before each save. Route: /notes/:id */
 @Component({
   selector: 'app-note-editor',
-  imports: [VaultSheet, Checklist, Passwords],
+  imports: [DatePipe, VaultSheet, Checklist, Passwords],
   template: `
     <div class="page">
       <div class="bar">
@@ -66,7 +67,13 @@ import { VaultSheet } from './vault-sheet';
             </div>
           </div>
         }
+        <footer class="foot">
+          <p class="stamp">
+            Created {{ note()!.createdAt | date: 'EEE d MMM y, h:mm a' }}
+            @if (edited()) { <br />Edited {{ note()!.updatedAt | date: 'EEE d MMM y, h:mm a' }} }
+          </p>
         <button type="button" class="btn ghost danger" (click)="remove()">{{ confirmDelete() ? 'Tap again to delete' : 'Delete note' }}</button>
+        </footer>
       }
     </div>
 
@@ -78,23 +85,25 @@ import { VaultSheet } from './vault-sheet';
     :host { display: block; max-width: 760px; margin: 0 auto; }
     .page { padding: 12px 16px 24px; display: flex; flex-direction: column; gap: 12px; min-height: calc(100dvh - var(--nav-h)); }
     .bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .link { border: none; background: none; min-height: var(--tap); font-weight: 600; color: var(--accent); padding: 0; }
+    .link { border: none; background: none; min-height: var(--tap); font-weight: 400; color: var(--accent); padding: 0; }
     .status { font-size: 12px; color: var(--muted); }
     .tools { display: flex; gap: 6px; }
     .tool { width: var(--tap); height: var(--tap); border-radius: 22px; border: 1px solid var(--border); background: var(--surface); display: flex; align-items: center; justify-content: center; }
     .tool[aria-pressed='true'] { color: var(--accent); border-color: var(--accent); }
     .tool.on { background: var(--hero); color: var(--hero-time); border-color: var(--hero); }
     .enc { margin: 0; display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); }
-    .title { border: none; outline: none; background: transparent; font-size: 28px; font-weight: 600; padding: 0; width: 100%; }
+    .title { border: none; outline: none; background: transparent; font-size: 28px; font-weight: 400; padding: 0; width: 100%; }
     .body { flex: 1; min-height: 50vh; border: none; outline: none; background: transparent; resize: none; font-size: 16px; line-height: 1.6; padding: 0; }
     .sealed-panel { padding: 24px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
-    .sealed-panel h1 { font-size: 26px; font-weight: 600; }
+    .sealed-panel h1 { font-size: 26px; font-weight: 400; }
     .sealed-panel p, .muted { margin: 0; opacity: 0.85; }
     .warn { border-radius: var(--radius-panel); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
     .warn p { margin: 0; font-size: 14px; }
-    .warn strong { font-weight: 600; }
+    .warn strong { font-weight: 400; }
     .row { display: flex; gap: 8px; justify-content: flex-end; }
-    .danger { color: var(--time); align-self: flex-start; margin-top: auto; }
+    .foot { margin-top: auto; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; padding-top: 16px; }
+    .stamp { margin: 0; font-size: 12px; line-height: 1.6; color: var(--muted); }
+    .danger { color: var(--time); }
   `,
 })
 export class NoteEditor {
@@ -106,6 +115,11 @@ export class NoteEditor {
   /** Locked and the vault is locked: content not available */
   protected readonly sealed = computed(() => !!this.note()?.locked && !this.note()?.readable);
 
+  /** Show 'Edited' only when it differs from creation by more than a minute */
+  protected readonly edited = computed(() => {
+    const n = this.note();
+    return !!n && Date.parse(n.updatedAt) - Date.parse(n.createdAt) > 60_000;
+  });
   protected readonly kind = computed(() => this.note()?.kind ?? 'text');
   protected readonly title = signal('');
   protected readonly body = signal('');
@@ -121,6 +135,7 @@ export class NoteEditor {
   protected readonly confirmDelete = signal(false);
 
   private loadedFor: string | null = null;
+  private leaving = false;
   private dirty = false;
   private timer: ReturnType<typeof setTimeout> | null = null;
 
@@ -146,7 +161,7 @@ export class NoteEditor {
     document.addEventListener('visibilitychange', onHide);
     inject(DestroyRef).onDestroy(() => {
       document.removeEventListener('visibilitychange', onHide);
-      void this.flush();
+      void this.leave();
     });
   }
 
@@ -223,12 +238,26 @@ export class NoteEditor {
     }
     if (this.timer) clearTimeout(this.timer);
     this.dirty = false;
+    this.leaving = true;
     await this.store.delete(this.id());
     this.back();
   }
 
   protected back(): void {
-    void this.flush();
-    void this.router.navigate(['/notes']);
+    void this.router.navigate(['/notes']); // leaving the page saves, or deletes the note if it's empty
+  }
+
+  /** Save, or delete the note if nothing was written. Only judged when its content was loaded (not while sealed). */
+  private async leave(): Promise<void> {
+    if (this.leaving) return;
+    this.leaving = true;
+    const n = this.note();
+    if (n && this.loadedFor === n.id && !this.sealed() && isEmptyContent({ title: this.title(), body: this.body(), items: this.items() })) {
+      if (this.timer) clearTimeout(this.timer);
+      this.dirty = false;
+      await this.store.delete(n.id);
+      return;
+    }
+    await this.flush();
   }
 }

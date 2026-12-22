@@ -33,10 +33,10 @@ import { AuthService } from '../../core/auth';
   styles: `
     .wrap { min-height: 100dvh; display: grid; place-items: center; padding: 20px; }
     .panel { width: min(420px, 100%); padding: 32px 24px; display: flex; flex-direction: column; gap: 14px; }
-    h1 { font-size: 30px; font-weight: 600; }
+    h1 { font-size: 30px; font-weight: 400; }
     p { margin: 0; line-height: 1.5; }
     form { display: flex; flex-direction: column; gap: 8px; }
-    label { font-size: 13px; font-weight: 600; opacity: 0.85; }
+    label { font-size: 13px; font-weight: 400; opacity: 0.85; }
     input { min-height: 48px; padding: 0 14px; border-radius: 14px; border: 1px solid transparent; background: var(--hero-soft); color: inherit; font-size: 16px; outline: none; }
     input:focus { border-color: var(--hero-time); }
     .hint { font-size: 12px; opacity: 0.75; }

@@ -61,7 +61,7 @@ import { TasksStore } from '../../core/tasks.store';
     .capture { padding: 22px 20px 16px; display: flex; flex-direction: column; gap: 14px; }
     .top { display: flex; justify-content: space-between; align-items: flex-start; }
     h1 { font-size: 72px; }
-    .tag-pill { padding: 6px 12px; border-radius: 14px; font-size: 13px; font-weight: 600; background: var(--hero-soft); }
+    .tag-pill { padding: 6px 12px; border-radius: 14px; font-size: 13px; font-weight: 400; background: var(--hero-soft); }
     textarea {
       border: none; outline: none; resize: none; font-size: 17px; line-height: 1.45; color: inherit;
       background: var(--hero-soft); border-radius: 18px; padding: 12px 14px;
@@ -70,7 +70,7 @@ import { TasksStore } from '../../core/tasks.store';
     .save { align-self: flex-end; }
     .filters { display: flex; flex-wrap: wrap; gap: 8px; }
     .idea { border-radius: var(--radius-panel); padding: 16px 8px 6px 18px; display: flex; flex-direction: column; gap: 8px; }
-    .idea p { margin: 0; padding-right: 10px; font-size: 16px; line-height: 1.45; font-weight: 500; }
+    .idea p { margin: 0; padding-right: 10px; font-size: 16px; line-height: 1.45; font-weight: 400; }
     .foot { display: flex; align-items: center; justify-content: space-between; }
     .age { font-size: 12px; color: var(--muted); }
     .actions { display: flex; }

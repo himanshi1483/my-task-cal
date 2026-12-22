@@ -61,7 +61,7 @@ import { TaskInstance, TaskList } from '../core/models';
     :host-context(.hero) .box { border-color: rgba(255, 255, 255, 0.7); }
     :host-context(.hero) .done .box { background: #fff; border-color: #fff; color: var(--hero); }
     .body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; text-decoration: none; }
-    .title { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .title { font-size: 16px; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .done .title { text-decoration: line-through; opacity: 0.55; }
     .meta { display: flex; gap: 8px; align-items: center; font-size: 12px; }
     .anytime { color: var(--muted); }

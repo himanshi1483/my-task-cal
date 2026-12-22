@@ -91,10 +91,10 @@ interface DaySummary {
     :host { display: block; }
     .grid-wrap { display: flex; flex-direction: column; gap: 14px; }
     .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
-    .dow { text-align: center; font-size: 12px; font-weight: 600; color: var(--muted); padding-bottom: 2px; }
+    .dow { text-align: center; font-size: 12px; font-weight: 400; color: var(--muted); padding-bottom: 2px; }
     .cell {
       aspect-ratio: 1; min-height: 44px; border-radius: 12px; border: 2px solid transparent; padding: 0;
-      font-family: var(--font-display); font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums;
+      font-family: var(--font-display); font-size: 16px; font-weight: 400; font-variant-numeric: tabular-nums;
       color: var(--text); background: var(--heat-0);
     }
     .heat-0 { background: var(--heat-0); } .heat-1 { background: var(--heat-1); }
@@ -106,13 +106,13 @@ interface DaySummary {
     .swatch { width: 14px; height: 14px; border-radius: 4px; }
     .preview { border-radius: var(--radius-panel); padding: 18px; display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
     .ph { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-    h2 { font-size: 22px; font-weight: 600; }
+    h2 { font-size: 22px; font-weight: 400; }
     .muted { margin: 0; color: var(--muted); font-size: 13px; }
     .preview .btn { align-self: flex-start; }
     .line { display: flex; gap: 10px; align-items: center; min-width: 0; min-height: 28px; }
     .t { width: 48px; flex-shrink: 0; font-size: 13px; text-align: left; }
     .dot { width: 8px; height: 8px; border-radius: 4px; flex-shrink: 0; }
-    .title { flex: 1; min-width: 0; font-size: 15px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+    .title { flex: 1; min-width: 0; font-size: 15px; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
     .title.done { text-decoration: line-through; opacity: 0.55; }
     .agenda { display: flex; flex-direction: column; gap: 6px; }
     .day {
@@ -122,8 +122,8 @@ interface DaySummary {
     .day.hero { border: none; color: var(--hero-text); }
     .day.card { color: var(--text); }
     .when { width: 48px; flex-shrink: 0; display: flex; flex-direction: column; }
-    .dow2 { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.75; }
-    .d { font-size: 28px; font-weight: 600; line-height: 1; }
+    .dow2 { font-size: 12px; font-weight: 400; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.75; }
+    .d { font-size: 28px; font-weight: 400; line-height: 1; }
     .items { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
     .free { display: flex; align-items: center; gap: 12px; padding: 2px 16px; min-height: 28px; font-size: 13px; color: var(--muted); }
     .fd { width: 48px; flex-shrink: 0; }

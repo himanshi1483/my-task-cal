@@ -51,17 +51,17 @@ import { NoteVault } from '../../core/note-vault';
       padding: 22px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
     }
     .lock { width: 44px; height: 44px; border-radius: 22px; display: flex; align-items: center; justify-content: center; background: var(--hero); color: var(--hero-time); }
-    h2 { font-size: 20px; font-weight: 600; }
+    h2 { font-size: 20px; font-weight: 400; }
     .muted { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
     form { display: flex; flex-direction: column; gap: 8px; }
-    label { font-size: 13px; font-weight: 600; }
+    label { font-size: 13px; font-weight: 400; }
     input:not([type='checkbox']) { min-height: 48px; padding: 0 14px; border-radius: 14px; border: 1px solid var(--border); background: var(--bg); font-size: 16px; outline: none; }
     input:not([type='checkbox']):focus { border-color: var(--accent); }
     .strength { font-size: 12px; color: var(--time); }
     .strength.ok { color: var(--muted); }
     .ack { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; font-size: 14px; line-height: 1.45; margin-top: 4px; }
     .ack input { width: 20px; height: 20px; margin-top: 1px; flex-shrink: 0; accent-color: var(--accent); }
-    .ack strong { font-weight: 600; }
+    .ack strong { font-weight: 400; }
     .small { font-size: 13px; }
     .err { margin: 0; color: var(--time); font-size: 14px; }
     .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
