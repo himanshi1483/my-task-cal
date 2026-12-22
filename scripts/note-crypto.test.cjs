@@ -24,6 +24,12 @@ const assert = (cond, msg) => { if (!cond) { console.log('FAIL', msg); process.e
   assert(e1.iv !== e2.iv && e1.payload !== e2.payload, 'same note encrypts differently each save (fresh IV)');
   const d = await c.decryptNote(key, e1.payload, e1.iv, aad);
   assert(d.title === secret.title && d.body === secret.body, 'round-trip decrypts exactly');
+  const logins = { title: 'Logins', body: '', items: [{ id: 'r1', site: 'bank.example', username: 'himanshi', password: 'Tr0ub4dor&3-xyz' }] };
+  const e3 = await c.encryptNote(key, logins, aad);
+  assert(!Buffer.from(e3.payload, 'base64').toString('latin1').includes('Tr0ub4dor'), 'password rows are encrypted');
+  const d3 = await c.decryptNote(key, e3.payload, e3.iv, aad);
+  assert(JSON.stringify(d3.items) === JSON.stringify(logins.items), 'password rows round-trip exactly');
+  assert(Array.isArray(d.items) && d.items.length === 0, 'older notes without items decrypt with an empty list');
   const fails = async (fn) => { try { await fn(); return false; } catch { return true; } };
   assert(await fails(() => c.decryptNote(wrong, e1.payload, e1.iv, aad)), 'wrong key cannot decrypt');
   assert(await fails(() => c.decryptNote(key, e1.payload, e1.iv, c.noteAad(user, 'note-2'))), 'ciphertext moved to another note is rejected');

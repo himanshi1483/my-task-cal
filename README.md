@@ -62,6 +62,8 @@ supabase/
   A database constraint rejects any locked row that contains plaintext.
 - Auto-locks after 5 minutes idle, after 1 minute in the background, on reload and on sign-out.
 - **No recovery**: a forgotten passphrase means those notes can't be decrypted by anyone.
+- Note types: **text**, **checklist**, **passwords** (a table of website / username / password). Password notes are always
+  encrypted — the database rejects an unencrypted one — and search and card previews never include passwords.
 - Tests: `npm run test:crypto` (wrong key, tampering, moved ciphertext, unicode, long notes).
 
 ## Next milestones

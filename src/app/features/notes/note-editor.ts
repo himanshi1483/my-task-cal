@@ -1,12 +1,15 @@
 import { Component, computed, DestroyRef, effect, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import type { CheckItem, LoginItem, NoteItem } from '../../core/note-crypto';
 import { NotesStore } from '../../core/notes.store';
+import { Checklist } from './checklist';
+import { Passwords } from './passwords';
 import { VaultSheet } from './vault-sheet';
 
 /** Edit a note. Autosaves; locked notes are encrypted on this device before each save. Route: /notes/:id */
 @Component({
   selector: 'app-note-editor',
-  imports: [VaultSheet],
+  imports: [VaultSheet, Checklist, Passwords],
   template: `
     <div class="page">
       <div class="bar">
@@ -16,10 +19,16 @@ import { VaultSheet } from './vault-sheet';
           <button type="button" class="tool" [attr.aria-pressed]="pinned()" (click)="togglePin()" aria-label="Pin note">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5M9 3h6l-1 6 4 3v2H6v-2l4-3z" /></svg>
           </button>
+          @if (kind() === 'passwords') {
+            <span class="tool on" role="img" aria-label="Always encrypted">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+            </span>
+          } @else {
           <button type="button" class="tool" [class.on]="locked()" [attr.aria-pressed]="locked()" (click)="toggleLock()"
             [attr.aria-label]="locked() ? 'Locked — tap to save as a plain note' : 'Lock (encrypt) this note'">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2" /><path [attr.d]="locked() ? 'M8 11V7a4 4 0 0 1 8 0v4' : 'M8 11V7a4 4 0 0 1 7.5-2'" /></svg>
           </button>
+          }
         </div>
       </div>
 
@@ -27,7 +36,7 @@ import { VaultSheet } from './vault-sheet';
         <p class="muted">This note isn't available.</p>
       } @else if (sealed()) {
         <section class="hero sealed-panel">
-          <h1 class="display">Locked note</h1>
+          <h1 class="display">{{ kind() === 'passwords' ? 'Locked passwords' : 'Locked note' }}</h1>
           <p>This note is encrypted. Unlock to read or edit it.</p>
           <button type="button" class="btn hero-btn" (click)="askUnlock.set(true)">Unlock</button>
         </section>
@@ -35,13 +44,19 @@ import { VaultSheet } from './vault-sheet';
         @if (locked()) {
           <p class="enc">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
-            End-to-end encrypted. Only readable with your passphrase.
+            {{ kind() === 'passwords' ? 'Passwords are always end-to-end encrypted.' : 'End-to-end encrypted. Only readable with your passphrase.' }}
           </p>
         }
         <label for="nt" class="sr-only">Title</label>
         <input id="nt" class="title display" placeholder="Title" autocomplete="off" [value]="title()" (input)="edit('title', $any($event.target).value)" />
-        <label for="nb" class="sr-only">Note</label>
-        <textarea id="nb" class="body" placeholder="Write anything…" [value]="body()" (input)="edit('body', $any($event.target).value)"></textarea>
+        @switch (kind()) {
+          @case ('checklist') { <app-checklist [items]="checks()" (itemsChange)="setItems($event)" /> }
+          @case ('passwords') { <app-passwords [items]="logins()" (itemsChange)="setItems($event)" /> }
+          @default {
+            <label for="nb" class="sr-only">Note</label>
+            <textarea id="nb" class="body" placeholder="Write anything…" [value]="body()" (input)="edit('body', $any($event.target).value)"></textarea>
+          }
+        }
         @if (confirmUnlock()) {
           <div class="warn card" role="alertdialog" aria-labelledby="w-h">
             <p id="w-h"><strong>Save as a plain note?</strong> It will no longer be encrypted.</p>
@@ -79,7 +94,7 @@ import { VaultSheet } from './vault-sheet';
     .warn p { margin: 0; font-size: 14px; }
     .warn strong { font-weight: 600; }
     .row { display: flex; gap: 8px; justify-content: flex-end; }
-    .danger { color: var(--time); align-self: flex-start; }
+    .danger { color: var(--time); align-self: flex-start; margin-top: auto; }
   `,
 })
 export class NoteEditor {
@@ -91,8 +106,12 @@ export class NoteEditor {
   /** Locked and the vault is locked: content not available */
   protected readonly sealed = computed(() => !!this.note()?.locked && !this.note()?.readable);
 
+  protected readonly kind = computed(() => this.note()?.kind ?? 'text');
   protected readonly title = signal('');
   protected readonly body = signal('');
+  protected readonly items = signal<NoteItem[]>([]);
+  protected readonly checks = computed(() => this.items() as CheckItem[]);
+  protected readonly logins = computed(() => this.items() as LoginItem[]);
   protected readonly locked = signal(false);
   protected readonly pinned = signal(false);
   protected readonly status = signal('');
@@ -116,6 +135,7 @@ export class NoteEditor {
       this.loadedFor = n.id;
       this.title.set(n.title);
       this.body.set(n.body);
+      this.items.set(n.items);
     });
     // After an auto-lock, reload the content when the note is unlocked again
     effect(() => {
@@ -132,6 +152,15 @@ export class NoteEditor {
 
   protected edit(field: 'title' | 'body', value: string): void {
     (field === 'title' ? this.title : this.body).set(value);
+    this.touch();
+  }
+
+  protected setItems(items: NoteItem[]): void {
+    this.items.set(items);
+    this.touch();
+  }
+
+  private touch(): void {
     this.dirty = true;
     this.status.set('Editing…');
     if (this.timer) clearTimeout(this.timer);
@@ -144,11 +173,12 @@ export class NoteEditor {
     if (!this.dirty || this.sealed()) return;
     this.dirty = false;
     this.status.set(this.locked() ? 'Encrypting…' : 'Saving…');
-    await this.store.save(this.id(), { title: this.title(), body: this.body() }, this.locked());
+    await this.store.save(this.id(), { title: this.title(), body: this.body(), items: this.items() }, this.locked());
     this.status.set(this.locked() ? 'Encrypted & saved' : 'Saved');
   }
 
   protected toggleLock(): void {
+    if (this.kind() === 'passwords') return;
     if (this.locked()) {
       if (!this.sealed()) this.confirmUnlock.set(true);
       return;
