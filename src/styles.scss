@@ -3,6 +3,7 @@
 
 :root,
 [data-theme='ink'] {
+  --heat-0: #ecece7; --heat-1: #dce4fa; --heat-2: #b4c5f4; --heat-3: #8aa4ec; --heat-4: #2f55d4;
   --bg: #f6f6f3;
   --surface: #ffffff;
   --border: #e4e4df;
@@ -24,6 +25,7 @@
 }
 
 [data-theme='midnight'] {
+  --heat-0: #22262e; --heat-1: #26304f; --heat-2: #33437a; --heat-3: #4a62ae; --heat-4: #8aa4ff;
   --bg: #111318;
   --surface: #1b1e25;
   --border: #2c313b;
@@ -45,6 +47,7 @@
 }
 
 [data-theme='sage'] {
+  --heat-0: #e8e5da; --heat-1: #d9e5db; --heat-2: #b3cbb9; --heat-3: #8dae97; --heat-4: #3f6b4f;
   --bg: #f3f1ea;
   --surface: #fffefa;
   --border: #e2ded2;
@@ -66,6 +69,7 @@
 }
 
 [data-theme='plum'] {
+  --heat-0: #f1e9e4; --heat-1: #ebddf5; --heat-2: #d2b8ea; --heat-3: #b593d8; --heat-4: #6b3fa0;
   --bg: #fbf7f4;
   --surface: #ffffff;
   --border: #ede4de;
@@ -92,7 +96,10 @@
   --radius-card: 28px;
   --radius-panel: 24px;
   --tap: 44px;
+  /* height of the bottom tab bar on phones (0 on desktop, where the nav is a side rail) */
+  --nav-h: calc(68px + env(safe-area-inset-bottom));
 }
+@media (min-width: 900px) { :root { --nav-h: 0px; } }
 
 *, *::before, *::after { box-sizing: border-box; }
 

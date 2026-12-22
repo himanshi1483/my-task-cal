@@ -46,7 +46,7 @@ src/app/
   core/       supabase client, auth (email + password, reset), tasks store (+ realtime), recurrence, push, theme, models
   shared/     task-row (tickable task line)
   shell/      bottom tab bar (phone) / side rail (desktop)
-  features/   login (+ reset-password) · today · calendar (next) · ideas · editor · settings
+  features/   login (+ reset-password) · today · calendar (day cards + month grid/list) · ideas · editor · settings
 supabase/
   migrations/ 20261222000000_mytasks_init.sql   (applied)
   functions/  mytasks-send-reminders            (deployed)
@@ -61,6 +61,6 @@ supabase/
 
 ## Next milestones
 
-1. Calendar: swipeable day cards + Month (Grid heat map / List agenda)
+1. ~~Calendar: swipeable day cards + Month (Grid heat map / List agenda)~~ ✅
 2. Desktop layout: day cards row + Unscheduled panel (drag with `@angular/cdk`)
 3. Week view, multi-day banners, "Up next" + countdown strip (see build plan)

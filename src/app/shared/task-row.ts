@@ -25,7 +25,9 @@ import { TaskInstance, TaskList } from '../core/models';
       <a class="body" [href]="'/task/' + item().task.id" (click)="$event.preventDefault(); open.emit(item())">
         <span class="title">{{ item().task.title }}</span>
         <span class="meta">
-          @if (item().start) {
+          @if (item().task.all_day && item().start) {
+            <span class="time">All day</span>
+          } @else if (item().start) {
             <span class="time">
               {{ item().start | date: 'H:mm' }}@if (item().end) {–{{ item().end | date: 'H:mm' }}}
             </span>
@@ -64,6 +66,7 @@ import { TaskInstance, TaskList } from '../core/models';
     .meta { display: flex; gap: 8px; align-items: center; font-size: 12px; }
     .anytime { color: var(--muted); }
     .bell { color: var(--time); }
+    :host-context(.hero) .bell { color: var(--hero-time); }
   `,
 })
 export class TaskRow {

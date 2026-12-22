@@ -1,25 +1,212 @@
-import { Component } from '@angular/core';
+import { afterNextRender, Component, computed, ElementRef, inject, Injector, signal, viewChild } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { addDays, startOfDay } from '../../core/recurrence';
+import { TasksStore } from '../../core/tasks.store';
+import { addMonths, daysBetween, sameDay, startOfMonth } from './calendar-utils';
+import { DayCard } from './day-card';
+import { MonthView } from './month-view';
 
-/**
- * Next milestone (see build plan): swipeable day cards + Month (Grid heat map / List agenda),
- * as designed on the canvas. Data comes from TasksStore.instancesOn(day).
- */
+type View = 'days' | 'month';
+type MonthLayout = 'grid' | 'list';
+const LAYOUT_KEY = 'mytasks.monthLayout';
+
+const dayId = (d: Date) => `day-${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+
 @Component({
   selector: 'app-calendar',
+  imports: [DatePipe, DayCard, MonthView],
   template: `
-    <div class="page">
-      <section class="card panel">
-        <h1 class="display">Calendar</h1>
-        <p>Day cards and the Month grid/list view come next. Your tasks already show on Today.</p>
-      </section>
-    </div>
+    <header class="head">
+      <div class="row">
+        <div class="title">
+          <span class="eyebrow year">{{ headerDate() | date: 'y' }}</span>
+          <h1 class="display">{{ headerDate() | date: 'MMMM' }}</h1>
+        </div>
+        <div class="actions">
+          @if (view() === 'days') {
+            <button type="button" class="round" aria-label="Previous day" (click)="step(-1)">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+            </button>
+            <button type="button" class="round" aria-label="Next day" (click)="step(1)">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg>
+            </button>
+          } @else {
+            <button type="button" class="round" aria-label="Previous month" (click)="shiftMonth(-1)">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+            </button>
+            <button type="button" class="round" aria-label="Next month" (click)="shiftMonth(1)">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg>
+            </button>
+          }
+          <button type="button" class="btn primary today" (click)="goToday()">Today</button>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="tabs" role="tablist" aria-label="Calendar view">
+          <button type="button" role="tab" [attr.aria-selected]="view() === 'days'" (click)="showDays()">Days</button>
+          <button type="button" role="tab" [attr.aria-selected]="view() === 'month'" (click)="view.set('month')">Month</button>
+        </div>
+        @if (view() === 'month') {
+          <div class="seg" role="group" aria-label="Month layout">
+            <button type="button" aria-label="Grid" [attr.aria-pressed]="layout() === 'grid'" (click)="setLayout('grid')">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></svg>
+            </button>
+            <button type="button" aria-label="List" [attr.aria-pressed]="layout() === 'list'" (click)="setLayout('list')">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" /></svg>
+            </button>
+          </div>
+        }
+      </div>
+    </header>
+
+    @if (view() === 'days') {
+      <div class="cards" #scroller (scroll)="onScroll()" tabindex="0" aria-label="Days — swipe sideways">
+        @for (d of days(); track d.getTime()) {
+          <app-day-card class="slot" [id]="dayIdOf(d)" [date]="d" [isToday]="isToday(d)" />
+        }
+      </div>
+    } @else {
+      <div class="month">
+        <app-month-view [month]="viewMonth()" [layout]="layout()" [(selected)]="selectedDay" (openDay)="openDay($event)" />
+      </div>
+    }
   `,
   styles: `
-    :host { display: block; max-width: 720px; margin: 0 auto; }
-    .page { padding: 24px 16px; }
-    .panel { padding: 22px; }
-    h1 { font-size: 34px; }
-    p { color: var(--muted); }
+    :host { display: flex; flex-direction: column; height: calc(100dvh - var(--nav-h)); min-height: 520px; }
+    .head { padding: 22px 16px 12px; display: flex; flex-direction: column; gap: 14px; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .title { display: flex; flex-direction: column; }
+    .year { color: var(--muted); opacity: 1; }
+    h1 { font-size: 30px; font-weight: 700; }
+    .actions { display: flex; gap: 6px; align-items: center; }
+    .round {
+      width: var(--tap); height: var(--tap); border-radius: 22px; border: 1px solid var(--border);
+      background: var(--surface); display: flex; align-items: center; justify-content: center;
+    }
+    .today { padding: 0 16px; }
+    .tabs { flex: 1; max-width: 360px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 14px; background: var(--track); }
+    .tabs button { min-height: 40px; border: none; border-radius: 11px; background: transparent; color: var(--muted); font-weight: 500; }
+    .tabs button[aria-selected='true'] { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14); }
+    .seg { display: flex; gap: 2px; padding: 2px; border-radius: 24px; background: var(--track); }
+    .seg button { width: 40px; height: 40px; border: none; border-radius: 20px; background: transparent; color: var(--muted); display: flex; align-items: center; justify-content: center; }
+    .seg button[aria-pressed='true'] { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14); }
+
+    .cards {
+      position: relative; flex: 1; min-height: 0; display: flex; gap: 12px; overflow-x: auto; overflow-y: hidden;
+      padding: 0 16px 16px; scroll-snap-type: x mandatory; scroll-padding-inline: 16px;
+      scrollbar-width: none; overscroll-behavior-x: contain; outline: none;
+    }
+    .cards::-webkit-scrollbar { display: none; }
+    .slot { flex: 0 0 min(calc(100% - 36px), 340px); scroll-snap-align: start; }
+    .month { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 16px 20px; }
+    @media (min-width: 900px) { .head, .cards, .month { padding-left: 28px; padding-right: 28px; } .cards { scroll-padding-inline: 28px; } }
   `,
 })
-export class Calendar {}
+export class Calendar {
+  private readonly store = inject(TasksStore);
+  private readonly injector = inject(Injector);
+  private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
+
+  protected readonly view = signal<View>('days');
+  protected readonly layout = signal<MonthLayout>(readLayout());
+  protected readonly viewMonth = signal(startOfMonth(new Date()));
+  protected readonly selectedDay = signal(startOfDay(new Date()));
+
+  /** Range of day cards; grows as you swipe towards either end. */
+  private readonly rangeStart = signal(addDays(startOfDay(new Date()), -14));
+  private readonly rangeEnd = signal(addDays(startOfDay(new Date()), 60));
+  protected readonly days = computed(() => daysBetween(this.rangeStart(), this.rangeEnd()));
+  private readonly focusedIndex = signal(14);
+
+  protected readonly headerDate = computed(() =>
+    this.view() === 'month' ? this.viewMonth() : (this.days()[this.focusedIndex()] ?? new Date()),
+  );
+
+  constructor() {
+    afterNextRender(() => this.scrollToDate(startOfDay(new Date()), 'instant'));
+  }
+
+  protected isToday(d: Date): boolean {
+    return sameDay(d, this.store.now());
+  }
+
+  protected dayIdOf(d: Date): string {
+    return dayId(d);
+  }
+
+  protected onScroll(): void {
+    const el = this.scroller()?.nativeElement;
+    const first = el?.querySelector<HTMLElement>('.slot');
+    if (!el || !first) return;
+    const step = first.offsetWidth + 12;
+    const i = Math.round(el.scrollLeft / step);
+    if (i !== this.focusedIndex()) this.focusedIndex.set(i);
+    // Near the end: add another month of cards
+    if (i > this.days().length - 7) this.rangeEnd.update((d) => addDays(d, 30));
+  }
+
+  protected step(n: number): void {
+    const target = this.days()[Math.max(0, this.focusedIndex() + n)];
+    if (target) this.scrollToDate(target, 'smooth');
+  }
+
+  protected goToday(): void {
+    const today = startOfDay(new Date());
+    this.viewMonth.set(startOfMonth(today));
+    this.selectedDay.set(today);
+    if (this.view() === 'days') this.scrollToDate(today, 'smooth');
+    else this.showDays();
+  }
+
+  protected showDays(): void {
+    this.view.set('days');
+    const target = this.selectedDay();
+    afterNextRender(() => this.scrollToDate(target, 'instant'), { injector: this.injector });
+  }
+
+  protected openDay(d: Date): void {
+    this.selectedDay.set(startOfDay(d));
+    this.showDays();
+  }
+
+  protected shiftMonth(n: number): void {
+    const m = addMonths(this.viewMonth(), n);
+    this.viewMonth.set(m);
+    this.selectedDay.set(sameDay(startOfMonth(new Date()), m) ? startOfDay(new Date()) : m);
+  }
+
+  protected setLayout(l: MonthLayout): void {
+    this.layout.set(l);
+    try {
+      localStorage.setItem(LAYOUT_KEY, l);
+    } catch {
+      /* per-device preference only */
+    }
+  }
+
+  /** Make sure the date has a card, then scroll it to the left edge. */
+  private scrollToDate(d: Date, behavior: ScrollBehavior): void {
+    const day = startOfDay(d);
+    if (day < this.rangeStart()) this.rangeStart.set(addDays(day, -14));
+    if (day > this.rangeEnd()) this.rangeEnd.set(addDays(day, 30));
+    afterNextRender(
+      () => {
+        const el = this.scroller()?.nativeElement;
+        const card = el?.querySelector<HTMLElement>('#' + dayId(day));
+        if (!el || !card) return;
+        el.scrollTo({ left: card.offsetLeft - parseFloat(getComputedStyle(el).paddingLeft), behavior });
+        this.focusedIndex.set(this.days().findIndex((x) => sameDay(x, day)));
+      },
+      { injector: this.injector },
+    );
+  }
+}
+
+function readLayout(): MonthLayout {
+  try {
+    return localStorage.getItem(LAYOUT_KEY) === 'list' ? 'list' : 'grid';
+  } catch {
+    return 'grid';
+  }
+}
