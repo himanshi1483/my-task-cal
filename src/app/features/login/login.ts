@@ -131,14 +131,14 @@ export class Login {
         case 'signup': {
           const res = await this.auth.signUp(this.email(), this.password());
           if (res === 'signed-in') void this.router.navigate(['/today']);
-          else if (res === 'confirm-email') this.sent.set(`We sent a confirmation link to ${this.email().trim()}. Open it on this device, then sign in.`);
+          else if (res === 'confirm-email') this.sent.set(`We sent a confirmation link to ${this.email().trim()}. Open it on this device, then sign in. (Can't find it? Check spam.)`);
           else this.error.set(res);
           break;
         }
         case 'reset': {
           const err = await this.auth.sendPasswordReset(this.email());
           if (err) this.error.set(err);
-          else this.sent.set(`If ${this.email().trim()} has an account, a reset link is on its way.`);
+          else this.sent.set(`If ${this.email().trim()} has an account, a reset link is on its way. It can take a minute — check spam too.`);
           break;
         }
       }
