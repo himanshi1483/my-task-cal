@@ -1,9 +1,11 @@
 // Cloudflare Workers (static assets) deploy config.
-// Cloudflare build settings: Build command `npm run build`, Deploy command `npx wrangler deploy`.
+// Cloudflare build settings: Build command can be left EMPTY (wrangler builds the app), Deploy command `npx wrangler deploy`.
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "my-task-cal",
   "compatibility_date": "2026-12-01",
+  // Always build the app as part of `wrangler deploy`, so a deploy can never upload a stale/cached dist
+  "build": { "command": "npm run build" },
   "assets": {
     "directory": "./dist/my-task-cal/browser",
     // Angular routes like /today and /task/123 are handled in the browser
