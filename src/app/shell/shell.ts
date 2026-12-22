@@ -8,7 +8,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
   template: `
     <div class="shell">
       <nav aria-label="Main" class="nav">
-        <span class="brand display" aria-hidden="true">MyTasks</span>
+        <span class="brand display" aria-hidden="true"><img src="logo.svg" alt="" width="28" height="28" />MyTasks</span>
         @for (item of items; track item.path) {
           <a [routerLink]="item.path" routerLinkActive="active" ariaCurrentWhenActive="page">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -43,7 +43,8 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
         display: flex; flex-direction: column; gap: 2px; padding: 24px 16px;
         border-top: none; border-right: 1px solid var(--border);
       }
-      .brand { display: block; font-size: 20px; font-weight: 600; padding: 0 12px 20px; }
+      .brand { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 600; padding: 0 12px 20px; }
+      .brand img { border-radius: 8px; }
       .nav a { flex-direction: row; gap: 10px; padding: 0 12px; border-radius: 10px; font-size: 14px; }
       .nav a.active { background: var(--hero); color: var(--hero-text); }
     }

@@ -52,10 +52,22 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
+    },
+    {
+      "src": "icons/maskable-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icons/maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ],
   "description": "Tasks, ideas and your own calendar",
-  "theme_color": "#17191c",
+  "theme_color": "#3b2440",
   "background_color": "#f6f6f3",
   "shortcuts": [
     {
