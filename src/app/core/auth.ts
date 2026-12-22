@@ -23,18 +23,48 @@ export class AuthService {
       this.session.set(data.session);
       this.ready.set(true);
     });
-    this.sb.auth.onAuthStateChange((_event, session) => this.session.set(session));
+    this.sb.auth.onAuthStateChange((event, session) => {
+      this.session.set(session);
+      // User arrived from a "reset password" email: send them to set a new one
+      if (event === 'PASSWORD_RECOVERY') this.recovering.set(true);
+    });
   }
+
+  /** true after opening a password-reset link, until a new password is saved */
+  readonly recovering = signal(false);
 
   whenReady(): Promise<void> {
     return this.readyPromise;
   }
 
-  signInWithGoogle(): Promise<unknown> {
-    return this.sb.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: `${location.origin}/today` },
+  /** Friendly message for the error, or null on success. */
+  async signIn(email: string, password: string): Promise<string | null> {
+    const { error } = await this.sb.auth.signInWithPassword({ email: email.trim(), password });
+    return error ? friendly(error.message) : null;
+  }
+
+  /** Returns 'signed-in', 'confirm-email' (Supabase sent a confirmation link) or an error message. */
+  async signUp(email: string, password: string): Promise<'signed-in' | 'confirm-email' | string> {
+    const { data, error } = await this.sb.auth.signUp({
+      email: email.trim(),
+      password,
+      options: { emailRedirectTo: `${location.origin}/today` },
     });
+    if (error) return friendly(error.message);
+    return data.session ? 'signed-in' : 'confirm-email';
+  }
+
+  async sendPasswordReset(email: string): Promise<string | null> {
+    const { error } = await this.sb.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: `${location.origin}/reset-password`,
+    });
+    return error ? friendly(error.message) : null;
+  }
+
+  async updatePassword(password: string): Promise<string | null> {
+    const { error } = await this.sb.auth.updateUser({ password });
+    if (!error) this.recovering.set(false);
+    return error ? friendly(error.message) : null;
   }
 
   async signOut(): Promise<void> {
@@ -56,3 +86,16 @@ export const guestGuard: CanActivateFn = async () => {
   await auth.whenReady();
   return auth.user() ? router.createUrlTree(['/today']) : true;
 };
+
+/** Map Supabase auth errors to plain language. */
+function friendly(message: string): string {
+  const m = message.toLowerCase();
+  if (m.includes('invalid login credentials')) return 'Email or password is wrong.';
+  if (m.includes('email not confirmed')) return 'Confirm your email first — check your inbox for the link.';
+  if (m.includes('already registered') || m.includes('already been registered')) return 'That email already has an account. Sign in instead.';
+  if (m.includes('password should be') || m.includes('weak password')) return 'Use a longer password (at least 8 characters).';
+  if (m.includes('rate limit') || m.includes('too many')) return 'Too many attempts. Wait a minute and try again.';
+  if (m.includes('failed to fetch') || m.includes('network') || m.includes('timeout') || m.includes('gateway')) return 'Could not reach the server. Check your connection and try again.';
+  if (m.includes('provider is not enabled')) return 'Email sign-in is turned off in Supabase (Authentication → Providers → Email).';
+  return message;
+}

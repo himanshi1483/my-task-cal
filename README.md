@@ -3,7 +3,7 @@
 Personal tasks, ideas and calendar — one Angular PWA for phone and desktop, synced through Supabase.
 
 - **Frontend:** Angular 22 (standalone, signals, zoneless), Angular service worker (installable PWA + Web Push)
-- **Backend:** Supabase — Postgres in its own `mytasks` schema, Google sign-in, Realtime sync, Edge Function for reminders
+- **Backend:** Supabase — Postgres in its own `mytasks` schema, email + password sign-in, Realtime sync, Edge Function for reminders
 - **Design:** "Quiet Ink" canvas (four themes: Ink, Midnight, Sage, Plum)
 
 Built commercial-ready from day one: every table has `user_id` + row-level security, no personal data is hardcoded (timezone comes from the device), and every secret stays server-side.
@@ -21,10 +21,11 @@ The database schema and the reminder function are **already applied/deployed** t
 
 1. **Expose the schema to the API** — Supabase Dashboard → Project Settings → Data API → *Exposed schemas* → add `mytasks` → Save.
    (Without this the app gets "schema must be one of…" errors.)
-2. **Google sign-in** — Google Cloud Console → OAuth client (Web). Redirect URI:
-   `https://vmjwoohldyimuvppsgpv.supabase.co/auth/v1/callback`.
-   Paste client ID + secret into Supabase → Authentication → Sign In / Providers → Google.
-3. **Redirect URLs** — Supabase → Authentication → URL Configuration: Site URL `http://localhost:4200` for now; add `http://localhost:4200/**` and later your production URL.
+2. **Email sign-in** — Supabase → Authentication → Sign In / Providers → **Email** must be enabled (it is by default).
+   "Confirm email" on = new accounts get a confirmation link first; off = instant sign-up.
+3. **Redirect URLs** — Supabase → Authentication → URL Configuration: Site URL = your production URL
+   (`https://my-task-cal.himanshi11dwivedi.workers.dev`); redirect URLs: that URL + `/**` and `http://localhost:4200/**`.
+   Confirmation and password-reset emails link back here.
 4. **Reminders (Web Push)**
    1. Generate keys: `npx web-push generate-vapid-keys`
    2. Supabase → Edge Functions → Secrets: add `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (`mailto:you@…`) and `CRON_SECRET` (any long random string).
@@ -42,10 +43,10 @@ The database schema and the reminder function are **already applied/deployed** t
 
 ```
 src/app/
-  core/       supabase client, auth (Google), tasks store (+ realtime), recurrence, push, theme, models
+  core/       supabase client, auth (email + password, reset), tasks store (+ realtime), recurrence, push, theme, models
   shared/     task-row (tickable task line)
   shell/      bottom tab bar (phone) / side rail (desktop)
-  features/   login · today · calendar (next) · ideas · editor · settings
+  features/   login (+ reset-password) · today · calendar (next) · ideas · editor · settings
 supabase/
   migrations/ 20261222000000_mytasks_init.sql   (applied)
   functions/  mytasks-send-reminders            (deployed)
