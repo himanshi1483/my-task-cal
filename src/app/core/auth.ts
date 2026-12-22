@@ -51,6 +51,10 @@ export class AuthService {
       options: { emailRedirectTo: `${location.origin}/today` },
     });
     if (error) return friendly(error.message);
+    // Existing email: Supabase sends no email and returns a user with no identities (anti-enumeration)
+    if (!data.session && data.user && (data.user.identities?.length ?? 0) === 0) {
+      return 'That email already has an account. Sign in with its password, or use "Forgot password?".';
+    }
     return data.session ? 'signed-in' : 'confirm-email';
   }
 
