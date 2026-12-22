@@ -130,8 +130,8 @@ const PRIORITIES = ['None', 'Low', 'Medium', 'High'];
     .link { border: none; background: none; min-height: var(--tap); opacity: 0.85; }
     .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 14px; background: var(--hero-soft); width: 150px; }
     .seg button { min-height: 36px; border: none; border-radius: 10px; background: transparent; font-weight: 500; }
-    .seg button[aria-selected='true'] { background: var(--hero-time); color: var(--hero); font-weight: 700; }
-    .title { border: none; outline: none; background: transparent; font-size: 30px; font-weight: 700; width: 100%; padding: 0; }
+    .seg button[aria-selected='true'] { background: var(--hero-time); color: var(--hero); font-weight: 600; }
+    .title { border: none; outline: none; background: transparent; font-size: 30px; font-weight: 600; width: 100%; padding: 0; }
     .title::placeholder { color: inherit; opacity: 0.5; }
     .when { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .when input, .toggle {

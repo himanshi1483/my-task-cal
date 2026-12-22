@@ -43,7 +43,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
         display: flex; flex-direction: column; gap: 2px; padding: 24px 16px;
         border-top: none; border-right: 1px solid var(--border);
       }
-      .brand { display: block; font-size: 20px; font-weight: 700; padding: 0 12px 20px; }
+      .brand { display: block; font-size: 20px; font-weight: 600; padding: 0 12px 20px; }
       .nav a { flex-direction: row; gap: 10px; padding: 0 12px; border-radius: 10px; font-size: 14px; }
       .nav a.active { background: var(--hero); color: var(--hero-text); }
     }

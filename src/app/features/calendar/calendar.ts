@@ -97,7 +97,7 @@ const dayId = (d: Date) => `day-${d.getFullYear()}-${d.getMonth() + 1}-${d.getDa
     .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
     .title { display: flex; flex-direction: column; }
     .year { color: var(--muted); opacity: 1; }
-    h1 { font-size: 30px; font-weight: 700; }
+    h1 { font-size: 30px; font-weight: 600; }
     .actions { display: flex; gap: 6px; align-items: center; }
     .round {
       width: var(--tap); height: var(--tap); border-radius: 22px; border: 1px solid var(--border);

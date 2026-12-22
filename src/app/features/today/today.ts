@@ -84,7 +84,7 @@ import { TaskRow } from '../../shared/task-row';
     .progress { display: flex; flex-direction: column; gap: 6px; }
     .labels { display: flex; justify-content: space-between; font-size: 13px; opacity: 0.85; }
     .next { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 18px; background: var(--hero-soft); }
-    .next-label { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--hero-time); }
+    .next-label { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--hero-time); }
     .next-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
     .next-title { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .next-when { font-size: 13px; opacity: 0.8; }
