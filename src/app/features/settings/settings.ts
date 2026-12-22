@@ -67,7 +67,7 @@ import { THEMES, ThemeService } from '../../core/theme';
   styles: `
     :host { display: block; max-width: 720px; margin: 0 auto; }
     .page { padding: 24px 16px; display: flex; flex-direction: column; gap: 12px; }
-    h1 { font-size: 34px; font-weight: 700; margin-bottom: 4px; }
+    h1 { font-size: 34px; font-weight: 600; margin-bottom: 4px; }
     .panel { border-radius: var(--radius-panel); padding: 16px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
     h2 { font-size: 16px; font-weight: 600; }
     .muted { margin: 0; color: var(--muted); font-size: 14px; }

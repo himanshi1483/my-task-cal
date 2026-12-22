@@ -42,7 +42,7 @@ const PRIORITIES = ['None', 'Low', 'Medium', 'High'];
         @if (kind() === 'task') {
           <div class="when">
             <label class="sr-only" for="date">Date</label>
-            <input id="date" type="date" [value]="date()" (input)="date.set($any($event.target).value)" />
+            <input id="date" type="date" [value]="date()" (input)="setDate($any($event.target).value)" />
             @if (date() && !allDay()) {
               <label class="sr-only" for="start">Start time</label>
               <input id="start" type="time" [value]="startTime()" (input)="startTime.set($any($event.target).value)" />
@@ -55,6 +55,13 @@ const PRIORITIES = ['None', 'Low', 'Medium', 'High'];
               <button type="button" class="toggle" (click)="date.set('')">No date</button>
             }
           </div>
+          @if (date()) {
+            <div class="when">
+              <label for="end-date" class="until">Until</label>
+              <input id="end-date" type="date" [min]="date()" [value]="endDate() || date()" (input)="endDate.set($any($event.target).value)" />
+              @if (multiDay()) { <span class="days-pill">{{ dayCount() }} days</span> }
+            </div>
+          }
         } @else {
           <p class="hint">Ideas have no date. Give it one later and it becomes a task.</p>
         }
@@ -86,6 +93,11 @@ const PRIORITIES = ['None', 'Low', 'Medium', 'High'];
               <button type="button" class="chip" [attr.aria-pressed]="repeat() === r.value" (click)="repeat.set(r.value)">{{ r.label }}</button>
             }
           </div>
+        </section>
+        <section class="card panel">
+          <span class="label">Countdown</span>
+          <button type="button" class="chip" role="switch" [attr.aria-checked]="countdown()" [attr.aria-pressed]="countdown()"
+            (click)="countdown.set(!countdown())">Show “days to go” on Today</button>
         </section>
         <section class="card panel">
           <span class="label">Remind me <small>phone + desktop</small></span>
@@ -130,8 +142,8 @@ const PRIORITIES = ['None', 'Low', 'Medium', 'High'];
     .link { border: none; background: none; min-height: var(--tap); opacity: 0.85; }
     .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 14px; background: var(--hero-soft); width: 150px; }
     .seg button { min-height: 36px; border: none; border-radius: 10px; background: transparent; font-weight: 500; }
-    .seg button[aria-selected='true'] { background: var(--hero-time); color: var(--hero); font-weight: 700; }
-    .title { border: none; outline: none; background: transparent; font-size: 30px; font-weight: 700; width: 100%; padding: 0; }
+    .seg button[aria-selected='true'] { background: var(--hero-time); color: var(--hero); font-weight: 600; }
+    .title { border: none; outline: none; background: transparent; font-size: 30px; font-weight: 600; width: 100%; padding: 0; }
     .title::placeholder { color: inherit; opacity: 0.5; }
     .when { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .when input, .toggle {
@@ -140,6 +152,8 @@ const PRIORITIES = ['None', 'Low', 'Medium', 'High'];
     }
     .toggle[aria-checked='true'] { background: var(--hero-time); color: var(--hero); }
     .hint { margin: 0; font-size: 14px; opacity: 0.85; }
+    .until { font-size: 14px; font-weight: 600; opacity: 0.85; }
+    .days-pill { padding: 6px 12px; border-radius: 14px; font-size: 13px; font-weight: 600; background: var(--hero-time); color: var(--hero); }
     .panel { border-radius: var(--radius-panel); padding: 16px; display: flex; flex-direction: column; gap: 10px; }
     .label { font-family: var(--font-display); font-size: 16px; font-weight: 600; }
     .label small { font-family: var(--font-body); font-weight: 400; color: var(--muted); margin-left: 6px; }
@@ -181,6 +195,13 @@ export class Editor {
   protected readonly startTime = signal('');
   protected readonly endTime = signal('');
   protected readonly allDay = signal(false);
+  /** Last day for multi-day items (inclusive); '' = same day as start */
+  protected readonly endDate = signal('');
+  protected readonly countdown = signal(false);
+  protected readonly multiDay = computed(() => !!this.date() && !!this.endDate() && this.endDate() > this.date());
+  protected readonly dayCount = computed(() =>
+    this.multiDay() ? Math.round((new Date(this.endDate()).getTime() - new Date(this.date()).getTime()) / 86_400_000) + 1 : 1,
+  );
   protected readonly listId = signal<string | null>(null);
   protected readonly repeat = signal<RepeatFreq | null>(null);
   protected readonly remind = signal<number[]>([]);
@@ -218,11 +239,20 @@ export class Editor {
       this.startTime.set(s && !t.all_day ? toTimeInput(s) : '');
       this.endTime.set(e && !t.all_day ? toTimeInput(e) : '');
       this.allDay.set(t.all_day);
+      this.countdown.set(!!t.countdown);
+      // all-day ends are exclusive (midnight after the last day)
+      const lastDay = e ? (t.all_day ? new Date(e.getTime() - 1) : e) : null;
+      this.endDate.set(lastDay && s && toDateInput(lastDay) > toDateInput(s) ? toDateInput(lastDay) : '');
       this.listId.set(t.list_id);
       this.repeat.set(t.repeat_freq);
       this.remind.set([...t.remind_minutes_before]);
       this.priority.set(t.priority);
     });
+  }
+
+  protected setDate(v: string): void {
+    this.date.set(v);
+    if (this.endDate() && this.endDate() < v) this.endDate.set(v);
   }
 
   protected toggleReminder(m: number): void {
@@ -235,10 +265,22 @@ export class Editor {
     let start: Date | null = null;
     let end: Date | null = null;
     if (hasDate) {
-      start = new Date(`${this.date()}T${this.allDay() || !this.startTime() ? '00:00' : this.startTime()}`);
-      if (!this.allDay() && this.startTime() && this.endTime()) {
-        end = new Date(`${this.date()}T${this.endTime()}`);
-        if (end < start) end = new Date(end.getTime() + 86_400_000); // ends after midnight
+      const lastDay = this.multiDay() ? this.endDate() : this.date();
+      if (this.allDay() || !this.startTime()) {
+        start = new Date(`${this.date()}T00:00`);
+        // all-day: end is exclusive midnight after the last day (only stored when it spans days)
+        if (this.multiDay()) {
+          end = new Date(`${lastDay}T00:00`);
+          end.setDate(end.getDate() + 1);
+        }
+      } else {
+        start = new Date(`${this.date()}T${this.startTime()}`);
+        if (this.endTime()) {
+          end = new Date(`${lastDay}T${this.endTime()}`);
+          if (end < start) end = new Date(end.getTime() + 86_400_000); // ends after midnight
+        } else if (this.multiDay()) {
+          end = new Date(`${lastDay}T23:59`);
+        }
       }
     }
     return {
@@ -248,7 +290,8 @@ export class Editor {
       list_id: this.listId(),
       start_at: start?.toISOString() ?? null,
       end_at: end?.toISOString() ?? null,
-      all_day: hasDate && this.allDay(),
+      all_day: hasDate && (this.allDay() || !this.startTime()),
+      countdown: hasDate && this.countdown(),
       repeat_freq: hasDate ? this.repeat() : null,
       remind_minutes_before: hasDate ? this.remind() : [],
       priority: this.priority() as Task['priority'],

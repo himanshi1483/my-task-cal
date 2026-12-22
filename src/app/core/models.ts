@@ -33,6 +33,8 @@ export interface Task {
   repeat_interval: number;
   repeat_until: string | null;
   remind_minutes_before: number[];
+  /** Show a "N days to …" countdown card on Today */
+  countdown: boolean;
   completed_at: string | null;
   sort_order: number;
   created_at: string;
@@ -60,6 +62,8 @@ export interface TaskInstance {
   /** original_start key for recurring occurrences, null for one-off tasks */
   occurrenceKey: string | null;
   done: boolean;
+  /** Set when the task spans several calendar days (trip, visit): which day this is, of how many */
+  span?: { day: number; of: number };
 }
 
 export type NewTask = Pick<Task, 'title'> & Partial<Omit<Task, 'id' | 'user_id' | 'created_at' | 'updated_at'>>;

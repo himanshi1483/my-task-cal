@@ -5,10 +5,12 @@ import { AuthService } from '../../core/auth';
 import { TaskInstance } from '../../core/models';
 import { TasksStore } from '../../core/tasks.store';
 import { TaskRow } from '../../shared/task-row';
+import { SpanBanner } from '../../shared/span-banner';
+import { Task } from '../../core/models';
 
 @Component({
   selector: 'app-today',
-  imports: [DatePipe, RouterLink, TaskRow],
+  imports: [DatePipe, RouterLink, TaskRow, SpanBanner],
   template: `
     <div class="page">
       <section class="hero summary" aria-label="Today summary">
@@ -38,13 +40,38 @@ import { TaskRow } from '../../shared/task-row';
         }
       </section>
 
+      @if (countdowns().length) {
+        <div class="countdowns" role="list" aria-label="Countdowns">
+          @for (c of countdowns(); track c.task.id) {
+            <a class="cd card" role="listitem" [routerLink]="['/task', c.task.id]">
+              @if (c.days === 0) { <span class="cd-num display">Today</span> }
+              @else if (c.days === 1) { <span class="cd-num display">Tomorrow</span> }
+              @else {
+                <span class="cd-num display">{{ c.days }}</span>
+                <span class="cd-unit">days to</span>
+              }
+              <span class="cd-title">{{ c.task.title }}</span>
+              <span class="cd-date">{{ c.task.start_at | date: 'EEE d MMM' }}</span>
+            </a>
+          }
+        </div>
+      }
+
+      @if (banners().length) {
+        <div class="banners">
+          @for (b of banners(); track b.task.id + (b.occurrenceKey ?? '')) {
+            <app-span-banner [item]="b" [list]="listFor(b)" (open)="open($event)" />
+          }
+        </div>
+      }
+
       @if (store.loading()) {
         <p class="muted">Loading…</p>
       }
 
       <section class="card block" aria-labelledby="sched-h">
         <h2 id="sched-h">Schedule</h2>
-        @for (i of schedule(); track i.task.id + (i.occurrenceKey ?? '')) {
+        @for (i of timed(); track i.task.id + (i.occurrenceKey ?? '')) {
           <app-task-row [item]="i" [list]="listFor(i)" (toggle)="store.toggleDone($event)" (open)="open($event)" />
         } @empty {
           <p class="empty">Nothing scheduled today.</p>
@@ -84,11 +111,22 @@ import { TaskRow } from '../../shared/task-row';
     .progress { display: flex; flex-direction: column; gap: 6px; }
     .labels { display: flex; justify-content: space-between; font-size: 13px; opacity: 0.85; }
     .next { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 18px; background: var(--hero-soft); }
-    .next-label { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--hero-time); }
+    .next-label { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--hero-time); }
     .next-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
     .next-title { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .next-when { font-size: 13px; opacity: 0.8; }
     .block { padding: 16px 14px 10px 6px; }
+    .countdowns { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; scroll-snap-type: x proximity; }
+    .countdowns::-webkit-scrollbar { display: none; }
+    .cd {
+      flex: 0 0 auto; min-width: 140px; max-width: 200px; scroll-snap-align: start; border-radius: var(--radius-panel);
+      padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; text-decoration: none; color: var(--text);
+    }
+    .cd-num { font-size: 34px; font-weight: 600; line-height: 1; color: var(--accent); }
+    .cd-unit { font-size: 13px; color: var(--muted); }
+    .cd-title { margin-top: 6px; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cd-date { font-size: 12px; color: var(--muted); }
+    .banners { display: flex; flex-direction: column; gap: 6px; }
     h2 { font-size: 18px; font-weight: 600; margin: 0 0 4px 12px; }
     .empty, .muted { margin: 6px 12px 10px; color: var(--muted); font-size: 14px; }
     .error { color: var(--time); font-size: 14px; margin: 0 4px; }
@@ -113,24 +151,34 @@ export class Today {
   protected readonly draft = signal('');
 
   protected readonly schedule = computed(() => this.store.instancesOn(this.store.now()));
+  protected readonly banners = computed(() => this.schedule().filter((i) => i.span));
+  protected readonly timed = computed(() => this.schedule().filter((i) => !i.span));
+  protected readonly countdowns = computed(() => {
+    const today = new Date(this.store.now().getFullYear(), this.store.now().getMonth(), this.store.now().getDate()).getTime();
+    return this.store.countdowns().slice(0, 8).map((task: Task) => {
+      const d = new Date(task.start_at!);
+      const day = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+      return { task, days: Math.round((day - today) / 86_400_000) };
+    });
+  });
   protected readonly anytime = computed<TaskInstance[]>(() =>
     this.store.unscheduled().map((task) => ({
       task, start: null, end: null, occurrenceKey: null, done: task.status === 'done',
     })),
   );
-  private readonly all = computed(() => [...this.schedule(), ...this.anytime()]);
+  private readonly all = computed(() => [...this.timed(), ...this.anytime()]);
   protected readonly total = computed(() => this.all().length);
   protected readonly doneCount = computed(() => this.all().filter((i) => i.done).length);
   protected readonly progressPct = computed(() => (this.total() ? (this.doneCount() / this.total()) * 100 : 0));
   protected readonly bookedLabel = computed(() => {
-    const mins = Math.round(this.store.bookedMinutes(this.schedule()));
+    const mins = Math.round(this.store.bookedMinutes(this.schedule(), this.store.now()));
     if (!mins) return 'Nothing booked';
     const h = Math.floor(mins / 60), m = mins % 60;
     return `${h ? h + 'h' : ''}${h && m ? ' ' : ''}${m ? m + 'm' : ''} booked`;
   });
   protected readonly next = computed(() => {
     const now = this.store.now().getTime();
-    return this.schedule().find((i) => !i.done && i.start && new Date(i.start).getTime() > now) ?? null;
+    return this.timed().find((i) => !i.done && i.start && !i.task.all_day && new Date(i.start).getTime() > now) ?? null;
   });
 
   protected untilLabel(i: TaskInstance): string {
