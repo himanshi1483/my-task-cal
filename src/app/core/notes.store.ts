@@ -1,7 +1,7 @@
 import { computed, effect, inject, Injectable, signal } from '@angular/core';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { AuthService } from './auth';
-import { decryptNote, encryptNote, NoteContent, noteAad } from './note-crypto';
+import { decryptNote, encryptNote, NoteContent, NoteItem, NoteKind, noteAad } from './note-crypto';
 import { NoteVault } from './note-vault';
 import { SupabaseService } from './supabase';
 
@@ -11,6 +11,8 @@ export interface NoteRow {
   user_id: string;
   title: string | null;
   body: string | null;
+  kind: NoteKind;
+  items: NoteItem[] | null;
   locked: boolean;
   enc_payload: string | null;
   enc_iv: string | null;
@@ -24,9 +26,11 @@ export interface NoteRow {
 export interface NoteView {
   id: string;
   locked: boolean;
+  kind: NoteKind;
   readable: boolean;
   title: string;
   body: string;
+  items: NoteItem[];
   pinned: boolean;
   updatedAt: string;
 }
@@ -49,8 +53,11 @@ export class NotesStore {
     return this.rows()
       .filter((r) => !r.deleted_at)
       .map((r) => {
-        const p = r.locked ? plain.get(r.id) : { title: r.title ?? '', body: r.body ?? '' };
-        return { id: r.id, locked: r.locked, readable: !!p, title: p?.title ?? '', body: p?.body ?? '', pinned: r.pinned, updatedAt: r.updated_at };
+        const p = r.locked ? plain.get(r.id) : { title: r.title ?? '', body: r.body ?? '', items: r.items ?? [] };
+        return {
+          id: r.id, kind: r.kind ?? 'text', locked: r.locked, readable: !!p,
+          title: p?.title ?? '', body: p?.body ?? '', items: p?.items ?? [], pinned: r.pinned, updatedAt: r.updated_at,
+        };
       })
       .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt.localeCompare(a.updatedAt));
   });
@@ -73,8 +80,9 @@ export class NotesStore {
     return this.notes().find((n) => n.id === id);
   }
 
-  /** Create an empty note; locked notes need the vault unlocked. Returns the new id. */
-  async create(locked: boolean): Promise<string | null> {
+  /** Create an empty note; locked notes need the vault unlocked. Password notes are always locked. Returns the new id. */
+  async create(kind: NoteKind, locked: boolean): Promise<string | null> {
+    if (kind === 'passwords') locked = true;
     const user = this.auth.user();
     if (!user) return null;
     const id = crypto.randomUUID();
@@ -82,14 +90,15 @@ export class NotesStore {
     if (locked) {
       const key = this.vault.cryptoKey();
       if (!key) return null;
-      const e = await encryptNote(key, { title: '', body: '' }, noteAad(user.id, id));
-      row = { id, user_id: user.id, locked: true, enc_payload: e.payload, enc_iv: e.iv, title: null, body: null };
-      this.setPlain(id, { title: '', body: '' });
+      const empty: NoteContent = { title: '', body: '', items: [] };
+      const e = await encryptNote(key, empty, noteAad(user.id, id));
+      row = { id, user_id: user.id, kind, locked: true, enc_payload: e.payload, enc_iv: e.iv, title: null, body: null, items: null };
+      this.setPlain(id, empty);
     } else {
-      row = { id, user_id: user.id, locked: false, title: '', body: '' };
+      row = { id, user_id: user.id, kind, locked: false, title: '', body: '', items: kind === 'checklist' ? [] : null };
     }
     const now = new Date().toISOString();
-    this.upsertRow({ pinned: false, created_at: now, updated_at: now, deleted_at: null, enc_payload: null, enc_iv: null, title: null, body: null, ...row } as NoteRow);
+    this.upsertRow({ pinned: false, created_at: now, updated_at: now, deleted_at: null, enc_payload: null, enc_iv: null, title: null, body: null, items: null, ...row } as NoteRow);
     const { error } = await this.sb.from('notes').insert(row);
     if (error) return this.fail(error.message);
     return id;
@@ -100,15 +109,16 @@ export class NotesStore {
     const user = this.auth.user();
     const prev = this.rows().find((r) => r.id === id);
     if (!user || !prev) return;
+    if (prev.kind === 'passwords') locked = true; // never store passwords unencrypted
     let patch: Partial<NoteRow>;
     if (locked) {
       const key = this.vault.cryptoKey();
       if (!key) return void this.fail('Unlock your locked notes first.');
       const e = await encryptNote(key, content, noteAad(user.id, id));
-      patch = { locked: true, title: null, body: null, enc_payload: e.payload, enc_iv: e.iv };
+      patch = { locked: true, title: null, body: null, items: null, enc_payload: e.payload, enc_iv: e.iv };
       this.setPlain(id, content);
     } else {
-      patch = { locked: false, title: content.title, body: content.body, enc_payload: null, enc_iv: null };
+      patch = { locked: false, title: content.title, body: content.body, items: prev.kind === 'checklist' ? (content.items ?? []) : null, enc_payload: null, enc_iv: null };
       this.dropPlain(id);
     }
     this.upsertRow({ ...prev, ...patch, updated_at: new Date().toISOString() });
