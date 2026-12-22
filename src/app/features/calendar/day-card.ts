@@ -5,12 +5,13 @@ import { Router } from '@angular/router';
 import { TaskInstance } from '../../core/models';
 import { TasksStore } from '../../core/tasks.store';
 import { TaskRow } from '../../shared/task-row';
+import { SpanBanner } from '../../shared/span-banner';
 import { formatDuration } from './calendar-utils';
 
 /** One day as a big card: date, how booked it is, its tasks, and a quick-add box. Today's card is dark. */
 @Component({
   selector: 'app-day-card',
-  imports: [DatePipe, TaskRow, CdkDrag, CdkDropList],
+  imports: [DatePipe, TaskRow, CdkDrag, CdkDropList, SpanBanner],
   host: { '[class.hero]': 'isToday()', '[class.card]': '!isToday()' },
   template: `
     <div class="top">
@@ -30,15 +31,23 @@ import { formatDuration } from './calendar-utils';
       <div class="meter"><span [style.width.%]="loadPct()"></span></div>
     </div>
 
+    @if (banners().length) {
+      <div class="banners">
+        @for (b of banners(); track b.task.id + (b.occurrenceKey ?? '')) {
+          <app-span-banner [item]="b" [list]="listFor(b)" (open)="open($event)" />
+        }
+      </div>
+    }
+
     <div class="tasks" cdkDropList [cdkDropListData]="date()" [cdkDropListAutoScrollStep]="6" (cdkDropListDropped)="dropped($event)"
       [attr.aria-label]="'Tasks on ' + (date() | date: 'EEEE d MMMM')">
-      @for (i of items(); track i.task.id + (i.occurrenceKey ?? '')) {
+      @for (i of tasks(); track i.task.id + (i.occurrenceKey ?? '')) {
         <div cdkDrag [cdkDragData]="i" [cdkDragStartDelay]="{ touch: 350, mouse: 0 }"
           (cdkDragStarted)="store.dragging.set(true)" (cdkDragEnded)="store.dragging.set(false)">
           <app-task-row [item]="i" [list]="listFor(i)" (toggle)="store.toggleDone($event)" (open)="open($event)" />
         </div>
       } @empty {
-        <p class="empty">A clear day. Add something, or keep it that way.</p>
+        @if (!banners().length) { <p class="empty">A clear day. Add something, or keep it that way.</p> }
       }
     </div>
 
@@ -62,6 +71,7 @@ import { formatDuration } from './calendar-utils';
     .month { font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
     .load { display: flex; flex-direction: column; gap: 6px; }
     .labels { display: flex; justify-content: space-between; font-size: 13px; opacity: 0.85; }
+    .banners { display: flex; flex-direction: column; gap: 6px; margin-top: -4px; }
     .tasks { flex: 1; min-height: 60px; overflow-y: auto; margin: 0 -8px; padding: 0 8px; display: flex; flex-direction: column; }
     .empty { margin: 8px; font-size: 15px; line-height: 1.5; opacity: 0.75; }
     .add {
@@ -82,8 +92,11 @@ export class DayCard {
   protected readonly draft = signal('');
 
   protected readonly items = computed(() => this.store.instancesOn(this.date()));
+  /** Multi-day items (shown as banners) vs. this day's own tasks */
+  protected readonly banners = computed(() => this.items().filter((i) => i.span));
+  protected readonly tasks = computed(() => this.items().filter((i) => !i.span));
   protected readonly doneCount = computed(() => this.items().filter((i) => i.done).length);
-  private readonly bookedMins = computed(() => this.store.bookedMinutes(this.items()));
+  private readonly bookedMins = computed(() => this.store.bookedMinutes(this.items(), this.date()));
   protected readonly bookedLabel = computed(() =>
     this.bookedMins() ? `${formatDuration(this.bookedMins())} booked` : this.items().length ? 'No timed tasks' : 'Nothing booked',
   );

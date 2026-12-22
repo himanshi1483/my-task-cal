@@ -40,7 +40,7 @@ src/app/
   shell/      bottom tab bar (phone) / side rail (desktop)
   features/   login (+ reset-password) · today · calendar (day cards + month grid/list) · ideas · editor · settings
 supabase/
-  migrations/ 20261222000000_mytasks_init.sql, 20261222010000_mytasks_server_secrets.sql  (applied)
+  migrations/ …init.sql, …server_secrets.sql, …countdown.sql  (all applied)
   functions/  mytasks-send-reminders            (deployed)
 ```
 
@@ -58,4 +58,5 @@ supabase/
 
 1. ~~Calendar: swipeable day cards + Month (Grid heat map / List agenda)~~ ✅
 2. ~~Desktop layout: day cards row + Unscheduled panel (drag with `@angular/cdk`)~~ ✅
-3. Week view, multi-day banners, "Up next" + countdown strip (see build plan)
+3. ~~Week view, multi-day banners, "Up next" + countdown strip~~ ✅
+4. Notes with end-to-end encrypted locked notes (next)

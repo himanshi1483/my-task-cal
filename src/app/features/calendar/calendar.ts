@@ -9,8 +9,10 @@ import { TasksStore } from '../../core/tasks.store';
 import { addMonths, daysBetween, sameDay, startOfMonth } from './calendar-utils';
 import { DayCard } from './day-card';
 import { MonthView } from './month-view';
+import { WeekView } from './week-view';
+import { Router } from '@angular/router';
 
-type View = 'days' | 'month';
+type View = 'days' | 'week' | 'month';
 type MonthLayout = 'grid' | 'list';
 const LAYOUT_KEY = 'mytasks.monthLayout';
 
@@ -18,12 +20,12 @@ const dayId = (d: Date) => `day-${d.getFullYear()}-${d.getMonth() + 1}-${d.getDa
 
 @Component({
   selector: 'app-calendar',
-  imports: [DatePipe, DayCard, MonthView, CdkDrag, CdkDropList, CdkDropListGroup, CdkScrollable, TaskRow],
+  imports: [DatePipe, DayCard, MonthView, WeekView, CdkDrag, CdkDropList, CdkDropListGroup, CdkScrollable, TaskRow],
   template: `
     <header class="head">
       <div class="row">
         <div class="title">
-          <span class="eyebrow year">{{ headerDate() | date: 'y' }}</span>
+          <span class="eyebrow year">{{ view() === 'week' ? weekRange() : (headerDate() | date: 'y') }}</span>
           <h1 class="display">{{ headerDate() | date: 'MMMM' }}</h1>
         </div>
         <div class="actions">
@@ -32,6 +34,13 @@ const dayId = (d: Date) => `day-${d.getFullYear()}-${d.getMonth() + 1}-${d.getDa
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
             </button>
             <button type="button" class="round" aria-label="Next day" (click)="step(1)">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg>
+            </button>
+          } @else if (view() === 'week') {
+            <button type="button" class="round" aria-label="Previous week" (click)="shiftWeek(-1)">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+            </button>
+            <button type="button" class="round" aria-label="Next week" (click)="shiftWeek(1)">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg>
             </button>
           } @else {
@@ -49,6 +58,7 @@ const dayId = (d: Date) => `day-${d.getFullYear()}-${d.getMonth() + 1}-${d.getDa
       <div class="row">
         <div class="tabs" role="tablist" aria-label="Calendar view">
           <button type="button" role="tab" [attr.aria-selected]="view() === 'days'" (click)="showDays()">Days</button>
+          <button type="button" role="tab" [attr.aria-selected]="view() === 'week'" (click)="view.set('week')">Week</button>
           <button type="button" role="tab" [attr.aria-selected]="view() === 'month'" (click)="view.set('month')">Month</button>
         </div>
         @if (view() === 'month') {
@@ -85,6 +95,10 @@ const dayId = (d: Date) => `day-${d.getFullYear()}-${d.getMonth() + 1}-${d.getDa
           }
         </div>
       </div>
+    } @else if (view() === 'week') {
+      <div class="month">
+        <app-week-view [weekStart]="weekStart()" (openTask)="openTask($event)" (openDay)="openDay($event)" />
+      </div>
     } @else {
       <div class="month">
         <app-month-view [month]="viewMonth()" [layout]="layout()" [(selected)]="selectedDay" (openDay)="openDay($event)" />
@@ -104,7 +118,7 @@ const dayId = (d: Date) => `day-${d.getFullYear()}-${d.getMonth() + 1}-${d.getDa
       background: var(--surface); display: flex; align-items: center; justify-content: center;
     }
     .today { padding: 0 16px; }
-    .tabs { flex: 1; max-width: 360px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 14px; background: var(--track); }
+    .tabs { flex: 1; max-width: 420px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 14px; background: var(--track); }
     .tabs button { min-height: 40px; border: none; border-radius: 11px; background: transparent; color: var(--muted); font-weight: 500; }
     .tabs button[aria-selected='true'] { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14); }
     .seg { display: flex; gap: 2px; padding: 2px; border-radius: 24px; background: var(--track); }
@@ -143,6 +157,16 @@ export class Calendar {
   protected readonly view = signal<View>('days');
   protected readonly layout = signal<MonthLayout>(readLayout());
   protected readonly viewMonth = signal(startOfMonth(new Date()));
+  protected readonly weekStart = signal(mondayOf(new Date()));
+  protected readonly weekRange = computed(() => {
+    const a = this.weekStart();
+    const b = addDays(a, 6);
+    const mon = (d: Date) => d.toLocaleDateString(undefined, { month: 'short' });
+    return a.getMonth() === b.getMonth()
+      ? `${a.getDate()} – ${b.getDate()} ${mon(b)}`
+      : `${a.getDate()} ${mon(a)} – ${b.getDate()} ${mon(b)}`;
+  });
+  private readonly router = inject(Router);
   protected readonly selectedDay = signal(startOfDay(new Date()));
 
   /** Range of day cards; grows as you swipe towards either end. */
@@ -152,7 +176,7 @@ export class Calendar {
   private readonly focusedIndex = signal(14);
 
   protected readonly headerDate = computed(() =>
-    this.view() === 'month' ? this.viewMonth() : (this.days()[this.focusedIndex()] ?? new Date()),
+    this.view() === 'month' ? this.viewMonth() : this.view() === 'week' ? addDays(this.weekStart(), 3) : (this.days()[this.focusedIndex()] ?? new Date()),
   );
 
   constructor() {
@@ -197,12 +221,21 @@ export class Calendar {
     if (target) this.scrollToDate(target, 'smooth');
   }
 
+  protected shiftWeek(n: number): void {
+    this.weekStart.update((w) => addDays(w, 7 * n));
+  }
+
+  protected openTask(i: TaskInstance): void {
+    void this.router.navigate(['/task', i.task.id], { queryParams: i.occurrenceKey ? { occ: i.occurrenceKey } : {} });
+  }
+
   protected goToday(): void {
     const today = startOfDay(new Date());
+    this.weekStart.set(mondayOf(today));
     this.viewMonth.set(startOfMonth(today));
     this.selectedDay.set(today);
     if (this.view() === 'days') this.scrollToDate(today, 'smooth');
-    else this.showDays();
+    else if (this.view() === 'month') this.showDays();
   }
 
   protected showDays(): void {
@@ -255,4 +288,10 @@ function readLayout(): MonthLayout {
   } catch {
     return 'grid';
   }
+}
+
+/** Monday of the week containing `d` (weeks start on Monday). */
+function mondayOf(d: Date): Date {
+  const day = startOfDay(d);
+  return addDays(day, -((day.getDay() + 6) % 7));
 }

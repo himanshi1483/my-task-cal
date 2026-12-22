@@ -52,29 +52,56 @@ export class TasksStore {
 
   // ---------- Queries ----------
 
-  /** Concrete tasks scheduled on the given day, sorted by time (recurring tasks expanded). */
+  /**
+   * Concrete tasks on the given day, sorted by time (recurring tasks expanded).
+   * Multi-day tasks (a trip, a visit) appear on every day they cover, with `span` set.
+   */
   instancesOn(day: Date): TaskInstance[] {
     const from = startOfDay(day);
     const to = addDays(from, 1);
     const out: TaskInstance[] = [];
     for (const task of this.activeTasks()) {
       if (task.kind !== 'task' || !task.start_at) continue;
-      for (const start of occurrencesBetween(task, from, to)) {
+      const len = durationMs(task);
+      // look back far enough to catch an occurrence that started earlier and is still running today
+      const lookBack = new Date(from.getTime() - Math.max(0, len - 1));
+      for (const start of occurrencesBetween(task, lookBack, to)) {
         const inst = this.instance(task, start);
-        if (inst) out.push(inst);
+        if (!inst) continue;
+        const s = new Date(inst.start!).getTime();
+        const e = inst.end ? new Date(inst.end).getTime() : s;
+        const overlaps = s < to.getTime() && (e > from.getTime() || (s >= from.getTime() && s < to.getTime()));
+        if (!overlaps) continue;
+        const span = spanOf(s, e, from);
+        out.push(span ? { ...inst, span } : inst);
       }
     }
     return out.sort((a, b) => (a.start ?? '').localeCompare(b.start ?? ''));
   }
+
+  /** Upcoming tasks marked "count down", soonest first (today and later). */
+  readonly countdowns = computed(() => {
+    const today = startOfDay(this.now()).getTime();
+    return this.activeTasks()
+      .filter((t) => t.countdown && t.start_at && t.status !== 'done' && startOfDay(new Date(t.start_at)).getTime() >= today)
+      .sort((a, b) => a.start_at!.localeCompare(b.start_at!));
+  });
 
   /** Tasks with no date at all (the "anytime" bucket). */
   readonly unscheduled = computed(() =>
     this.activeTasks().filter((t) => t.kind === 'task' && !t.start_at),
   );
 
-  /** Total booked minutes for a list of instances. */
-  bookedMinutes(instances: TaskInstance[]): number {
-    return instances.reduce((sum, i) => sum + durationMs(i.task) / 60_000, 0);
+  /** Booked minutes for a list of instances; with `day`, time is clipped to that day (so a 3-day trip isn't 72h). */
+  bookedMinutes(instances: TaskInstance[], day?: Date): number {
+    const from = day ? startOfDay(day).getTime() : -Infinity;
+    const to = day ? addDays(startOfDay(day), 1).getTime() : Infinity;
+    return instances.reduce((sum, i) => {
+      if (!i.start || !i.end || i.task.all_day) return sum;
+      const s = Math.max(new Date(i.start).getTime(), from);
+      const e = Math.min(new Date(i.end).getTime(), to);
+      return sum + Math.max(0, e - s) / 60_000;
+    }, 0);
   }
 
   // ---------- Commands ----------
@@ -276,4 +303,14 @@ function upsertById<T extends { id: string; deleted_at: string | null }>(sig: Wr
     const rest = all.filter((r) => r.id !== row.id);
     return row.deleted_at ? rest : [...rest, row];
   });
+}
+
+/** For a task running from s to e (ms), which calendar day `day` is of how many — null if it fits in one day. */
+function spanOf(s: number, e: number, day: Date): { day: number; of: number } | null {
+  const first = startOfDay(new Date(s)).getTime();
+  // end is exclusive: a task ending exactly at midnight doesn't cover the next day
+  const last = startOfDay(new Date(Math.max(s, e - 1))).getTime();
+  if (first === last) return null;
+  const dayMs = (t: number) => Math.round(t / 86_400_000);
+  return { day: dayMs(startOfDay(day).getTime() - first) + 1, of: dayMs(last - first) + 1 };
 }

@@ -148,7 +148,7 @@ export class MonthView {
 
   private summarize(date: Date): DaySummary {
     const items = this.store.instancesOn(date);
-    const booked = this.store.bookedMinutes(items);
+    const booked = this.store.bookedMinutes(items, date);
     return { date, items, booked, level: heatLevel(booked, items.length), isToday: sameDay(date, this.store.now()) };
   }
 
