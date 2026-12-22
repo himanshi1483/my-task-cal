@@ -26,8 +26,11 @@ import { THEMES, ThemeService } from '../../core/theme';
           @case ('off') { <p class="muted">Get a notification before tasks start.</p>
             <button type="button" class="btn primary" (click)="push.enable()">Turn on notifications</button> }
           @case ('blocked') { <p class="muted">Notifications are blocked for this site in your browser settings.</p> }
-          @case ('not-configured') { <p class="muted">Add the VAPID public key to environment.ts to enable reminders.</p> }
-          @default { <p class="muted">Install the app (Add to Home screen) and open it from there to get reminders.</p> }
+          @case ('not-configured') { <p class="muted">Reminders are still being set up on the server. Try again in a minute.</p>
+            <button type="button" class="btn ghost" (click)="push.enable()">Try again</button> }
+          @case ('error') { <p class="muted">This browser couldn't turn on notifications. Install the app to your home screen and try from there.</p>
+            <button type="button" class="btn ghost" (click)="push.enable()">Try again</button> }
+          @default { <p class="muted">Install the app (Chrome menu → Add to Home screen) and open it from there to get reminders.</p> }
         }
       </section>
 

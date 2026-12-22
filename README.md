@@ -26,18 +26,10 @@ The database schema and the reminder function are **already applied/deployed** t
 3. **Redirect URLs** — Supabase → Authentication → URL Configuration: Site URL = your production URL
    (`https://my-task-cal.himanshi11dwivedi.workers.dev`); redirect URLs: that URL + `/**` and `http://localhost:4200/**`.
    Confirmation and password-reset emails link back here.
-4. **Reminders (Web Push)**
-   1. Generate keys: `npx web-push generate-vapid-keys`
-   2. Supabase → Edge Functions → Secrets: add `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (`mailto:you@…`) and `CRON_SECRET` (any long random string).
-   3. Supabase → SQL editor, run once (same random string as `CRON_SECRET`):
-      ```sql
-      select vault.create_secret('https://vmjwoohldyimuvppsgpv.supabase.co', 'mytasks_project_url');
-      select vault.create_secret('<same long random string>', 'mytasks_cron_secret');
-      ```
-   4. Paste the **public** VAPID key into `src/environments/environment.ts` → `vapidPublicKey`.
-   5. Deploy over HTTPS, install the app on your phone (Chrome → Add to Home screen), open Settings → *Turn on notifications*.
-
-   Never commit the VAPID private key or the service-role key.
+4. **Reminders (Web Push)** — fully automatic: the server generates its push keys on first run and keeps them in
+   Supabase Vault (encrypted); the app fetches only the public key. Nothing to paste anywhere.
+   On your phone: open the site in Chrome → ⋮ → *Add to Home screen*, open it from there → Settings → *Turn on notifications*.
+   (New environment? Run once: `select mytasks.ensure_server_secret('mytasks_project_url', 'https://<ref>.supabase.co');`)
 
 ## Structure
 
@@ -48,7 +40,7 @@ src/app/
   shell/      bottom tab bar (phone) / side rail (desktop)
   features/   login (+ reset-password) · today · calendar (day cards + month grid/list) · ideas · editor · settings
 supabase/
-  migrations/ 20261222000000_mytasks_init.sql   (applied)
+  migrations/ 20261222000000_mytasks_init.sql, 20261222010000_mytasks_server_secrets.sql  (applied)
   functions/  mytasks-send-reminders            (deployed)
 ```
 

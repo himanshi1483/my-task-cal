@@ -1,10 +1,9 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { SwPush } from '@angular/service-worker';
-import { environment } from '../../environments/environment';
 import { AuthService } from './auth';
 import { SupabaseService } from './supabase';
 
-export type PushState = 'unsupported' | 'not-configured' | 'off' | 'on' | 'blocked';
+export type PushState = 'unsupported' | 'not-configured' | 'off' | 'on' | 'blocked' | 'error';
 
 /** Registers this device for reminder notifications (Web Push via the Angular service worker). */
 @Injectable({ providedIn: 'root' })
@@ -22,15 +21,29 @@ export class PushService {
 
   private refresh(): void {
     if (!this.swPush.isEnabled) return this.state.set('unsupported');
-    if (!environment.vapidPublicKey) return this.state.set('not-configured');
     if (typeof Notification !== 'undefined' && Notification.permission === 'denied') return this.state.set('blocked');
     this.swPush.subscription.subscribe((s) => this.state.set(s ? 'on' : 'off'));
   }
 
+  /** The server generates its Web Push key pair on first run and exposes only the public half. */
+  private async publicKey(): Promise<string | null> {
+    const { data, error } = await this.sb.rpc('vapid_public_key');
+    if (error) console.error('[Push] key lookup failed', error.message);
+    return (data as string | null) ?? null;
+  }
+
   async enable(): Promise<void> {
     const user = this.auth.user();
-    if (!user || !this.swPush.isEnabled || !environment.vapidPublicKey) return;
-    const sub = await this.swPush.requestSubscription({ serverPublicKey: environment.vapidPublicKey });
+    if (!user || !this.swPush.isEnabled) return;
+    const key = await this.publicKey();
+    if (!key) return this.state.set('not-configured');
+    let sub: PushSubscription;
+    try {
+      sub = await this.swPush.requestSubscription({ serverPublicKey: key });
+    } catch {
+      // Permission refused, or the browser couldn't subscribe
+      return this.state.set(Notification.permission === 'denied' ? 'blocked' : 'error');
+    }
     const json = sub.toJSON();
     const { error } = await this.sb.from('push_subscriptions').upsert(
       {
