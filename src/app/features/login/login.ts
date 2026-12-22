@@ -9,6 +9,7 @@ type Mode = 'signin' | 'signup' | 'reset';
   template: `
     <div class="wrap">
       <section class="hero panel">
+        <img class="logo" src="logo.svg" alt="" width="56" height="56" />
         <span class="eyebrow">Your days, your way</span>
         <h1 class="big-number">MyTasks</h1>
 
@@ -58,6 +59,7 @@ type Mode = 'signin' | 'signup' | 'reset';
     </div>
   `,
   styles: `
+    .logo { display: block; width: 56px; height: 56px; margin-bottom: 14px; }
     .wrap { min-height: 100dvh; display: grid; place-items: center; padding: 20px; }
     .panel { width: min(420px, 100%); padding: 32px 24px 24px; display: flex; flex-direction: column; gap: 14px; }
     h1 { font-size: 56px; }
