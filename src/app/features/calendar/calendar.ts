@@ -111,7 +111,7 @@ const dayId = (d: Date) => `day-${d.getFullYear()}-${d.getMonth() + 1}-${d.getDa
     .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
     .title { display: flex; flex-direction: column; }
     .year { color: var(--muted); opacity: 1; }
-    h1 { font-size: 30px; font-weight: 600; }
+    h1 { font-size: 30px; font-weight: 400; }
     .actions { display: flex; gap: 6px; align-items: center; }
     .round {
       width: var(--tap); height: var(--tap); border-radius: 22px; border: 1px solid var(--border);
@@ -119,8 +119,8 @@ const dayId = (d: Date) => `day-${d.getFullYear()}-${d.getMonth() + 1}-${d.getDa
     }
     .today { padding: 0 16px; }
     .tabs { flex: 1; max-width: 420px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 14px; background: var(--track); }
-    .tabs button { min-height: 40px; border: none; border-radius: 11px; background: transparent; color: var(--muted); font-weight: 500; }
-    .tabs button[aria-selected='true'] { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14); }
+    .tabs button { min-height: 40px; border: none; border-radius: 11px; background: transparent; color: var(--muted); font-weight: 400; }
+    .tabs button[aria-selected='true'] { background: var(--surface); color: var(--text); font-weight: 400; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14); }
     .seg { display: flex; gap: 2px; padding: 2px; border-radius: 24px; background: var(--track); }
     .seg button { width: 40px; height: 40px; border: none; border-radius: 20px; background: transparent; color: var(--muted); display: flex; align-items: center; justify-content: center; }
     .seg button[aria-pressed='true'] { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14); }
@@ -135,7 +135,7 @@ const dayId = (d: Date) => `day-${d.getFullYear()}-${d.getMonth() + 1}-${d.getDa
     .days-wrap { flex: 1; min-height: 0; display: flex; }
     .unscheduled { display: none; }
     .uns-list { flex: 1; min-height: 80px; overflow-y: auto; margin: 0 -8px; padding: 0 8px; }
-    .unscheduled h2 { font-size: 18px; font-weight: 600; }
+    .unscheduled h2 { font-size: 18px; font-weight: 400; }
     .hint { margin: 0; font-size: 13px; color: var(--muted); }
     @media (min-width: 900px) {
       .unscheduled {

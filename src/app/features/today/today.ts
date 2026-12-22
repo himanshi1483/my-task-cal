@@ -111,9 +111,9 @@ import { Task } from '../../core/models';
     .progress { display: flex; flex-direction: column; gap: 6px; }
     .labels { display: flex; justify-content: space-between; font-size: 13px; opacity: 0.85; }
     .next { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 18px; background: var(--hero-soft); }
-    .next-label { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--hero-time); }
+    .next-label { font-size: 12px; font-weight: 400; letter-spacing: 0.08em; text-transform: uppercase; color: var(--hero-time); }
     .next-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-    .next-title { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .next-title { font-size: 16px; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .next-when { font-size: 13px; opacity: 0.8; }
     .block { padding: 16px 14px 10px 6px; }
     .countdowns { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; scroll-snap-type: x proximity; }
@@ -122,12 +122,12 @@ import { Task } from '../../core/models';
       flex: 0 0 auto; min-width: 140px; max-width: 200px; scroll-snap-align: start; border-radius: var(--radius-panel);
       padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; text-decoration: none; color: var(--text);
     }
-    .cd-num { font-size: 34px; font-weight: 600; line-height: 1; color: var(--accent); }
+    .cd-num { font-size: 34px; font-weight: 400; line-height: 1; color: var(--accent); }
     .cd-unit { font-size: 13px; color: var(--muted); }
-    .cd-title { margin-top: 6px; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cd-title { margin-top: 6px; font-size: 15px; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .cd-date { font-size: 12px; color: var(--muted); }
     .banners { display: flex; flex-direction: column; gap: 6px; }
-    h2 { font-size: 18px; font-weight: 600; margin: 0 0 4px 12px; }
+    h2 { font-size: 18px; font-weight: 400; margin: 0 0 4px 12px; }
     .empty, .muted { margin: 6px 12px 10px; color: var(--muted); font-size: 14px; }
     .error { color: var(--time); font-size: 14px; margin: 0 4px; }
     .quick {

@@ -32,6 +32,7 @@ export interface NoteView {
   body: string;
   items: NoteItem[];
   pinned: boolean;
+  createdAt: string;
   updatedAt: string;
 }
 
@@ -56,7 +57,7 @@ export class NotesStore {
         const p = r.locked ? plain.get(r.id) : { title: r.title ?? '', body: r.body ?? '', items: r.items ?? [] };
         return {
           id: r.id, kind: r.kind ?? 'text', locked: r.locked, readable: !!p,
-          title: p?.title ?? '', body: p?.body ?? '', items: p?.items ?? [], pinned: r.pinned, updatedAt: r.updated_at,
+          title: p?.title ?? '', body: p?.body ?? '', items: p?.items ?? [], pinned: r.pinned, createdAt: r.created_at, updatedAt: r.updated_at,
         };
       })
       .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt.localeCompare(a.updatedAt));
@@ -148,12 +149,22 @@ export class NotesStore {
 
   // ---------- internals ----------
 
+  /** Plain notes left empty (e.g. the app was closed right after tapping New) are removed after 10 minutes. */
+  private async removeAbandoned(): Promise<void> {
+    const cutoff = Date.now() - 10 * 60_000;
+    const stale = this.rows().filter(
+      (r) => !r.locked && !r.deleted_at && Date.parse(r.updated_at) < cutoff && isEmptyContent({ title: r.title ?? '', body: r.body ?? '', items: r.items ?? [] }),
+    );
+    for (const r of stale) await this.delete(r.id);
+  }
+
   private async load(userId: string): Promise<void> {
     this.loading.set(true);
     const { data, error } = await this.sb.from('notes').select('*').is('deleted_at', null);
     if (error) this.fail(error.message);
     this.rows.set((data ?? []) as NoteRow[]);
     this.loading.set(false);
+    void this.removeAbandoned();
     const key = this.vault.cryptoKey();
     if (key) await this.decryptAll(key);
     this.channel?.unsubscribe();
@@ -213,4 +224,12 @@ export class NotesStore {
     this.error.set(message);
     return null;
   }
+}
+
+/** True when a note has nothing worth keeping: no title, no text, no list item or login with content. */
+export function isEmptyContent(c: NoteContent): boolean {
+  const filled = (c.items ?? []).some((i) =>
+    'text' in i ? i.text.trim() !== '' : [i.site, i.username, i.password].some((v) => v.trim() !== ''),
+  );
+  return !c.title.trim() && !c.body.trim() && !filled;
 }

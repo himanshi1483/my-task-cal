@@ -4,7 +4,7 @@ Personal tasks, ideas and calendar — one Angular PWA for phone and desktop, sy
 
 - **Frontend:** Angular 22 (standalone, signals, zoneless), Angular service worker (installable PWA + Web Push)
 - **Backend:** Supabase — Postgres in its own `mytasks` schema, email + password sign-in, Realtime sync, Edge Function for reminders
-- **Design:** "Quiet Ink" canvas (four themes: Ink, Midnight, Sage, Plum), Outfit typeface
+- **Design:** "Quiet Ink" canvas (four themes: Ink, Midnight, Sage, Plum), Dosis typeface (Light + Regular)
 
 Built commercial-ready from day one: every table has `user_id` + row-level security, no personal data is hardcoded (timezone comes from the device), and every secret stays server-side.
 
