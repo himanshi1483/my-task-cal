@@ -1,5 +1,6 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { CdkDrag, CdkDragDrop, CdkDropList } from '@angular/cdk/drag-drop';
 import { Router } from '@angular/router';
 import { TaskInstance } from '../../core/models';
 import { TasksStore } from '../../core/tasks.store';
@@ -9,7 +10,7 @@ import { formatDuration } from './calendar-utils';
 /** One day as a big card: date, how booked it is, its tasks, and a quick-add box. Today's card is dark. */
 @Component({
   selector: 'app-day-card',
-  imports: [DatePipe, TaskRow],
+  imports: [DatePipe, TaskRow, CdkDrag, CdkDropList],
   host: { '[class.hero]': 'isToday()', '[class.card]': '!isToday()' },
   template: `
     <div class="top">
@@ -29,9 +30,13 @@ import { formatDuration } from './calendar-utils';
       <div class="meter"><span [style.width.%]="loadPct()"></span></div>
     </div>
 
-    <div class="tasks">
+    <div class="tasks" cdkDropList [cdkDropListData]="date()" [cdkDropListAutoScrollStep]="6" (cdkDropListDropped)="dropped($event)"
+      [attr.aria-label]="'Tasks on ' + (date() | date: 'EEEE d MMMM')">
       @for (i of items(); track i.task.id + (i.occurrenceKey ?? '')) {
-        <app-task-row [item]="i" [list]="listFor(i)" (toggle)="store.toggleDone($event)" (open)="open($event)" />
+        <div cdkDrag [cdkDragData]="i" [cdkDragStartDelay]="{ touch: 350, mouse: 0 }"
+          (cdkDragStarted)="store.dragging.set(true)" (cdkDragEnded)="store.dragging.set(false)">
+          <app-task-row [item]="i" [list]="listFor(i)" (toggle)="store.toggleDone($event)" (open)="open($event)" />
+        </div>
       } @empty {
         <p class="empty">A clear day. Add something, or keep it that way.</p>
       }
@@ -57,7 +62,7 @@ import { formatDuration } from './calendar-utils';
     .month { font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
     .load { display: flex; flex-direction: column; gap: 6px; }
     .labels { display: flex; justify-content: space-between; font-size: 13px; opacity: 0.85; }
-    .tasks { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -8px; display: flex; flex-direction: column; }
+    .tasks { flex: 1; min-height: 60px; overflow-y: auto; margin: 0 -8px; padding: 0 8px; display: flex; flex-direction: column; }
     .empty { margin: 8px; font-size: 15px; line-height: 1.5; opacity: 0.75; }
     .add {
       display: flex; align-items: center; gap: 10px; padding: 0 14px; border-radius: 16px;
@@ -91,7 +96,13 @@ export class DayCard {
   }
 
   protected open(i: TaskInstance): void {
-    void this.router.navigate(['/task', i.task.id]);
+    void this.router.navigate(['/task', i.task.id], { queryParams: i.occurrenceKey ? { occ: i.occurrenceKey } : {} });
+  }
+
+  /** A task dropped here from another day (or from Unscheduled) moves to this day. */
+  protected dropped(e: CdkDragDrop<any>): void {
+    if (e.previousContainer === e.container) return; // reordering within a day isn't a thing (sorted by time)
+    void this.store.moveToDay(e.item.data as TaskInstance, this.date());
   }
 
   protected async add(): Promise<void> {

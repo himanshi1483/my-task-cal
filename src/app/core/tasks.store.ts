@@ -60,7 +60,8 @@ export class TasksStore {
     for (const task of this.activeTasks()) {
       if (task.kind !== 'task' || !task.start_at) continue;
       for (const start of occurrencesBetween(task, from, to)) {
-        out.push(this.instance(task, start));
+        const inst = this.instance(task, start);
+        if (inst) out.push(inst);
       }
     }
     return out.sort((a, b) => (a.start ?? '').localeCompare(b.start ?? ''));
@@ -126,6 +127,50 @@ export class TasksStore {
     this.upsertOccurrenceLocal(row as TaskOccurrence);
     const { error } = await this.sb.from('task_occurrences').upsert(row, { onConflict: 'task_id,original_start' });
     if (error) this.fail(error.message);
+  }
+
+  /** Remove one occurrence of a recurring task from the series. */
+  async skipOccurrence(taskId: string, occurrenceKey: string): Promise<void> {
+    const row = { task_id: taskId, user_id: this.auth.user()!.id, original_start: occurrenceKey, status: 'archived' as const };
+    this.upsertOccurrenceLocal(row as TaskOccurrence);
+    const { error } = await this.sb.from('task_occurrences').upsert(row, { onConflict: 'task_id,original_start' });
+    if (error) this.fail(error.message);
+  }
+
+  /** "Just this one": take one occurrence out of the series and save it as its own one-off task. */
+  async detachOccurrence(task: Task, occurrenceKey: string, patch: Partial<Task>): Promise<void> {
+    const { id, user_id, created_at, updated_at, completed_at, ...rest } = task;
+    void id; void user_id; void created_at; void updated_at; void completed_at;
+    const created = await this.addTask({ ...rest, ...patch, title: patch.title ?? task.title, repeat_freq: null, repeat_until: null, status: 'todo' });
+    if (created) await this.skipOccurrence(task.id, occurrenceKey);
+  }
+
+  /** True while a task is being dragged (lets the calendar pause scroll-snapping). */
+  readonly dragging = signal(false);
+
+  /**
+   * Drag-to-reschedule: put a task on another day, keeping its time of day and length.
+   * `day = null` moves it to Unscheduled. A repeating task moves just that occurrence.
+   */
+  async moveToDay(inst: TaskInstance, day: Date | null): Promise<void> {
+    const t = inst.task;
+    let patch: Partial<Task>;
+    if (!day) {
+      patch = { start_at: null, end_at: null, all_day: false, repeat_freq: null, remind_minutes_before: [] };
+    } else {
+      const from = inst.start ? new Date(inst.start) : null;
+      const timed = !!from && !t.all_day;
+      const start = startOfDay(day);
+      if (timed) start.setHours(from!.getHours(), from!.getMinutes(), 0, 0);
+      const len = durationMs(t);
+      patch = {
+        start_at: start.toISOString(),
+        end_at: timed && len ? new Date(start.getTime() + len).toISOString() : null,
+        all_day: !timed,
+      };
+    }
+    if (inst.occurrenceKey) await this.detachOccurrence(t, inst.occurrenceKey, patch);
+    else await this.updateTask(t.id, patch);
   }
 
   async addList(name: string, color: TaskList['color']): Promise<void> {
@@ -194,9 +239,11 @@ export class TasksStore {
     ]);
   }
 
-  private instance(task: Task, start: Date): TaskInstance {
+  /** null when this occurrence was skipped/detached ("just this one" edits and deletes). */
+  private instance(task: Task, start: Date): TaskInstance | null {
     const recurring = !!task.repeat_freq;
     const occ = recurring ? this.occurrenceIndex().get(`${task.id}|${start.getTime()}`) : undefined;
+    if (occ?.status === 'archived') return null;
     const len = durationMs(task);
     const s = occ?.start_at ? new Date(occ.start_at) : start;
     return {

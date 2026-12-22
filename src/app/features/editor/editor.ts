@@ -110,6 +110,17 @@ const PRIORITIES = ['None', 'Low', 'Medium', 'High'];
         <button type="button" class="btn ghost danger" (click)="remove()">Delete</button>
       }
     </form>
+
+    @if (askScope(); as action) {
+      <div class="scrim" (click)="askScope.set(null)"></div>
+      <section class="sheet card" role="dialog" aria-modal="true" aria-labelledby="scope-h">
+        <h2 id="scope-h" class="display">{{ action === 'save' ? 'Save changes to' : 'Delete' }}…</h2>
+        <p class="hint-muted">This task repeats {{ repeatLabel() }}.</p>
+        <button type="button" class="btn primary" (click)="confirm('one')" autofocus>Just this one ({{ occDateLabel() }})</button>
+        <button type="button" class="btn ghost" (click)="confirm('all')">All in the series</button>
+        <button type="button" class="btn ghost link-btn" (click)="askScope.set(null)">Cancel</button>
+      </section>
+    }
   `,
   styles: `
     :host { display: block; max-width: 720px; margin: 0 auto; }
@@ -139,11 +150,21 @@ const PRIORITIES = ['None', 'Low', 'Medium', 'High'];
     .dot { width: 8px; height: 8px; border-radius: 4px; }
     .hint-muted { margin: 0; font-size: 13px; color: var(--muted); }
     .danger { color: var(--time); align-self: flex-start; }
+    .scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.4); z-index: 20; }
+    .sheet {
+      position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+      width: min(440px, calc(100% - 32px)); z-index: 21; border-radius: var(--radius-card); padding: 20px;
+      display: flex; flex-direction: column; gap: 10px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25);
+    }
+    .sheet h2 { font-size: 20px; font-weight: 600; }
+    .link-btn { border: none; background: transparent; }
   `,
 })
 export class Editor {
   /** Route param: 'new' or a task id */
   readonly id = input<string>('new');
+  /** Query param: which occurrence of a repeating task was opened (ISO start) */
+  readonly occ = input<string | undefined>(undefined);
 
   protected readonly store = inject(TasksStore);
   private readonly router = inject(Router);
@@ -165,6 +186,18 @@ export class Editor {
   protected readonly remind = signal<number[]>([]);
   protected readonly priority = signal(0);
   protected readonly saving = signal(false);
+  protected readonly askScope = signal<'save' | 'delete' | null>(null);
+  /** Editing one occurrence of a repeating task */
+  private readonly occurrence = computed(() => (this.existing()?.repeat_freq && this.occ() ? this.occ()! : null));
+  protected readonly occDateLabel = computed(() =>
+    this.occurrence() ? new Date(this.occurrence()!).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) : '',
+  );
+  protected readonly repeatLabel = computed(() => {
+    const t = this.existing();
+    if (!t?.repeat_freq) return '';
+    const unit = { daily: 'day', weekly: 'week', monthly: 'month', yearly: 'year' }[t.repeat_freq];
+    return t.repeat_interval > 1 ? `every ${t.repeat_interval} ${unit}s` : `every ${unit}`;
+  });
   private loadedFor: string | null = null;
 
   constructor() {
@@ -176,8 +209,11 @@ export class Editor {
       this.kind.set(t.kind);
       this.title.set(t.title);
       this.notes.set(t.notes ?? '');
-      const s = t.start_at ? new Date(t.start_at) : null;
-      const e = t.end_at ? new Date(t.end_at) : null;
+      // A repeating task opened from a specific day shows that day's date (same times)
+      const occ = t.repeat_freq && this.occ() ? new Date(this.occ()!) : null;
+      const s = occ ?? (t.start_at ? new Date(t.start_at) : null);
+      const len = t.start_at && t.end_at ? new Date(t.end_at).getTime() - new Date(t.start_at).getTime() : null;
+      const e = s && len !== null ? new Date(s.getTime() + len) : null;
       this.date.set(s ? toDateInput(s) : '');
       this.startTime.set(s && !t.all_day ? toTimeInput(s) : '');
       this.endTime.set(e && !t.all_day ? toTimeInput(e) : '');
@@ -222,19 +258,55 @@ export class Editor {
 
   protected async save(): Promise<void> {
     if (!this.title().trim()) return;
-    this.saving.set(true);
-    const patch = this.buildPatch();
-    const t = this.existing();
-    if (t) await this.store.updateTask(t.id, patch);
-    else await this.store.addTask({ ...patch, title: patch.title! });
-    this.saving.set(false);
-    this.close();
+    if (this.occurrence()) return this.askScope.set('save');
+    await this.persist('all');
   }
 
   protected async remove(): Promise<void> {
     const t = this.existing();
     if (!t) return;
+    if (this.occurrence()) return this.askScope.set('delete');
     await this.store.deleteTask(t.id);
+    this.close();
+  }
+
+  protected async confirm(scope: 'one' | 'all'): Promise<void> {
+    const action = this.askScope();
+    this.askScope.set(null);
+    const t = this.existing();
+    if (!t) return;
+    if (action === 'delete') {
+      if (scope === 'one') await this.store.skipOccurrence(t.id, this.occurrence()!);
+      else await this.store.deleteTask(t.id);
+      this.close();
+    } else {
+      await this.persist(scope);
+    }
+  }
+
+  private async persist(scope: 'one' | 'all'): Promise<void> {
+    this.saving.set(true);
+    const patch = this.buildPatch();
+    const t = this.existing();
+    const occ = this.occurrence();
+    if (t && occ && scope === 'one') {
+      await this.store.detachOccurrence(t, occ, { ...patch, repeat_freq: null, remind_minutes_before: patch.remind_minutes_before });
+    } else if (t && occ && scope === 'all' && t.start_at && patch.start_at) {
+      // Edited from one day: move the whole series by the same amount the user moved this day
+      const delta = new Date(patch.start_at).getTime() - new Date(occ).getTime();
+      const start = new Date(new Date(t.start_at).getTime() + delta);
+      const len = patch.end_at ? new Date(patch.end_at).getTime() - new Date(patch.start_at).getTime() : null;
+      await this.store.updateTask(t.id, {
+        ...patch,
+        start_at: start.toISOString(),
+        end_at: len !== null ? new Date(start.getTime() + len).toISOString() : null,
+      });
+    } else if (t) {
+      await this.store.updateTask(t.id, patch);
+    } else {
+      await this.store.addTask({ ...patch, title: patch.title! });
+    }
+    this.saving.set(false);
     this.close();
   }
 

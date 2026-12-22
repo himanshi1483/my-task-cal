@@ -49,10 +49,13 @@ supabase/
 - A **recurring task is one row**; the client expands occurrences (`core/recurrence.ts`) with the same rule as the DB (start + n×step, month-end clamped).
 - Ticking off one occurrence writes a row to `task_occurrences`; one-off tasks just flip `status`.
 - Deletes are **soft** (`deleted_at`) so other devices hear about them through Realtime.
+- Editing/deleting **one occurrence** of a repeating task ("just this one") detaches it: the occurrence is marked `archived`
+  in `task_occurrences` (skipped by the calendar and the reminder scheduler) and a one-off copy is created with the changes.
+- **Drag to reschedule** keeps time of day and length; dragging a repeating task moves just that occurrence (same detach rule).
 - Reminders: a DB trigger keeps `reminder_jobs` in sync with each task → `pg_cron` calls the Edge Function every minute → Web Push to every subscribed device.
 
 ## Next milestones
 
 1. ~~Calendar: swipeable day cards + Month (Grid heat map / List agenda)~~ ✅
-2. Desktop layout: day cards row + Unscheduled panel (drag with `@angular/cdk`)
+2. ~~Desktop layout: day cards row + Unscheduled panel (drag with `@angular/cdk`)~~ ✅
 3. Week view, multi-day banners, "Up next" + countdown strip (see build plan)

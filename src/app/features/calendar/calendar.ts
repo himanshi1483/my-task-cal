@@ -1,5 +1,9 @@
 import { afterNextRender, Component, computed, ElementRef, inject, Injector, signal, viewChild } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { CdkDrag, CdkDragDrop, CdkDropList, CdkDropListGroup } from '@angular/cdk/drag-drop';
+import { CdkScrollable } from '@angular/cdk/scrolling';
+import { TaskInstance } from '../../core/models';
+import { TaskRow } from '../../shared/task-row';
 import { addDays, startOfDay } from '../../core/recurrence';
 import { TasksStore } from '../../core/tasks.store';
 import { addMonths, daysBetween, sameDay, startOfMonth } from './calendar-utils';
@@ -14,7 +18,7 @@ const dayId = (d: Date) => `day-${d.getFullYear()}-${d.getMonth() + 1}-${d.getDa
 
 @Component({
   selector: 'app-calendar',
-  imports: [DatePipe, DayCard, MonthView],
+  imports: [DatePipe, DayCard, MonthView, CdkDrag, CdkDropList, CdkDropListGroup, CdkScrollable, TaskRow],
   template: `
     <header class="head">
       <div class="row">
@@ -61,10 +65,25 @@ const dayId = (d: Date) => `day-${d.getFullYear()}-${d.getMonth() + 1}-${d.getDa
     </header>
 
     @if (view() === 'days') {
-      <div class="cards" #scroller (scroll)="onScroll()" tabindex="0" aria-label="Days — swipe sideways">
-        @for (d of days(); track d.getTime()) {
-          <app-day-card class="slot" [id]="dayIdOf(d)" [date]="d" [isToday]="isToday(d)" />
-        }
+      <div class="days-wrap" cdkDropListGroup>
+        <aside class="unscheduled card" aria-labelledby="uns-h">
+          <h2 id="uns-h" class="display">Unscheduled</h2>
+          <p class="hint">Drag onto a day to plan it</p>
+          <div class="uns-list" cdkDropList [cdkDropListData]="null" (cdkDropListDropped)="unschedule($event)">
+            @for (i of unscheduled(); track i.task.id) {
+              <div cdkDrag [cdkDragData]="i" (cdkDragStarted)="store.dragging.set(true)" (cdkDragEnded)="store.dragging.set(false)">
+                <app-task-row [item]="i" [list]="listFor(i)" (toggle)="store.toggleDone($event)" />
+              </div>
+            } @empty {
+              <p class="hint">Nothing here. Drop a task to clear its date.</p>
+            }
+          </div>
+        </aside>
+        <div class="cards" cdkScrollable #scroller [class.dragging]="store.dragging()" (scroll)="onScroll()" tabindex="0" aria-label="Days — swipe sideways">
+          @for (d of days(); track d.getTime()) {
+            <app-day-card class="slot" [id]="dayIdOf(d)" [date]="d" [isToday]="isToday(d)" />
+          }
+        </div>
       </div>
     } @else {
       <div class="month">
@@ -93,18 +112,31 @@ const dayId = (d: Date) => `day-${d.getFullYear()}-${d.getMonth() + 1}-${d.getDa
     .seg button[aria-pressed='true'] { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14); }
 
     .cards {
-      position: relative; flex: 1; min-height: 0; display: flex; gap: 12px; overflow-x: auto; overflow-y: hidden;
+      position: relative; flex: 1; min-height: 0; display: flex; gap: 16px; overflow-x: auto; overflow-y: hidden;
       padding: 0 16px 16px; scroll-snap-type: x mandatory; scroll-padding-inline: 16px;
       scrollbar-width: none; overscroll-behavior-x: contain; outline: none;
     }
     .cards::-webkit-scrollbar { display: none; }
-    .slot { flex: 0 0 min(calc(100% - 36px), 340px); scroll-snap-align: start; }
+    .cards.dragging { scroll-snap-type: none; }
+    .days-wrap { flex: 1; min-height: 0; display: flex; }
+    .unscheduled { display: none; }
+    .uns-list { flex: 1; min-height: 80px; overflow-y: auto; margin: 0 -8px; padding: 0 8px; }
+    .unscheduled h2 { font-size: 18px; font-weight: 600; }
+    .hint { margin: 0; font-size: 13px; color: var(--muted); }
+    @media (min-width: 900px) {
+      .unscheduled {
+        display: flex; flex-direction: column; gap: 6px; flex: 0 0 260px; margin: 0 0 16px 28px;
+        padding: 18px 14px 12px; border-radius: var(--radius-card);
+      }
+      .days-wrap .cards { padding-left: 16px; scroll-padding-inline: 16px; }
+    }
+    .slot { flex: 0 0 min(calc(100% - 40px), 340px); scroll-snap-align: start; }
     .month { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 16px 20px; }
     @media (min-width: 900px) { .head, .cards, .month { padding-left: 28px; padding-right: 28px; } .cards { scroll-padding-inline: 28px; } }
   `,
 })
 export class Calendar {
-  private readonly store = inject(TasksStore);
+  protected readonly store = inject(TasksStore);
   private readonly injector = inject(Injector);
   private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
 
@@ -127,6 +159,20 @@ export class Calendar {
     afterNextRender(() => this.scrollToDate(startOfDay(new Date()), 'instant'));
   }
 
+  protected readonly unscheduled = computed<TaskInstance[]>(() =>
+    this.store.unscheduled().map((task) => ({ task, start: null, end: null, occurrenceKey: null, done: task.status === 'done' })),
+  );
+
+  protected listFor(i: TaskInstance) {
+    return i.task.list_id ? this.store.listsById().get(i.task.list_id) : undefined;
+  }
+
+  /** Dropped on Unscheduled: clear the task's date. */
+  protected unschedule(e: CdkDragDrop<any>): void {
+    if (e.previousContainer === e.container) return;
+    void this.store.moveToDay(e.item.data as TaskInstance, null);
+  }
+
   protected isToday(d: Date): boolean {
     return sameDay(d, this.store.now());
   }
@@ -139,7 +185,7 @@ export class Calendar {
     const el = this.scroller()?.nativeElement;
     const first = el?.querySelector<HTMLElement>('.slot');
     if (!el || !first) return;
-    const step = first.offsetWidth + 12;
+    const step = first.offsetWidth + 16; // card width + gap
     const i = Math.round(el.scrollLeft / step);
     if (i !== this.focusedIndex()) this.focusedIndex.set(i);
     // Near the end: add another month of cards
