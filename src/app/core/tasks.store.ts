@@ -86,6 +86,11 @@ export class TasksStore {
     return data as Task;
   }
 
+  /** Quick-add a task on a given day without a time (shows as "All day" on that day). */
+  addOnDay(title: string, day: Date): Promise<Task | null> {
+    return this.addTask({ title, kind: 'task', start_at: startOfDay(day).toISOString(), all_day: true });
+  }
+
   async updateTask(id: string, patch: Partial<Task>): Promise<void> {
     const prev = this.tasks().find((t) => t.id === id);
     if (prev) upsertById(this.tasks, { ...prev, ...patch }); // optimistic
