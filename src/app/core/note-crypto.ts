@@ -15,9 +15,28 @@ const VERIFIER_TEXT = 'mytasks-notes-verifier-v1';
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 
+export type NoteKind = 'text' | 'checklist' | 'passwords';
+
+export interface CheckItem {
+  id: string;
+  text: string;
+  done: boolean;
+}
+
+export interface LoginItem {
+  id: string;
+  site: string;
+  username: string;
+  password: string;
+}
+
+export type NoteItem = CheckItem | LoginItem;
+
 export interface NoteContent {
   title: string;
   body: string;
+  /** Checklist items or password rows; for locked notes these are encrypted together with title/body. */
+  items?: NoteItem[];
 }
 
 export function toB64(bytes: Uint8Array): string {
@@ -71,13 +90,13 @@ export function noteAad(userId: string, noteId: string): string {
 }
 
 export function encryptNote(key: CryptoKey, content: NoteContent, aad: string): Promise<{ payload: string; iv: string }> {
-  return encryptBytes(key, enc.encode(JSON.stringify({ title: content.title, body: content.body })), aad);
+  return encryptBytes(key, enc.encode(JSON.stringify({ title: content.title, body: content.body, items: content.items ?? [] })), aad);
 }
 
 /** Throws if the passphrase is wrong or the ciphertext was tampered with / moved to another note. */
 export async function decryptNote(key: CryptoKey, payload: string, iv: string, aad: string): Promise<NoteContent> {
   const parsed = JSON.parse(dec.decode(await decryptBytes(key, payload, iv, aad))) as Partial<NoteContent>;
-  return { title: parsed.title ?? '', body: parsed.body ?? '' };
+  return { title: parsed.title ?? '', body: parsed.body ?? '', items: Array.isArray(parsed.items) ? parsed.items : [] };
 }
 
 export function makeVerifier(key: CryptoKey, userId: string): Promise<{ payload: string; iv: string }> {
