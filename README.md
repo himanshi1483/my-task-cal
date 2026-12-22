@@ -38,7 +38,7 @@ src/app/
   core/       supabase client, auth (email + password, reset), tasks store (+ realtime), recurrence, push, theme, models
   shared/     task-row (tickable task line)
   shell/      bottom tab bar (phone) / side rail (desktop)
-  features/   login (+ reset-password) · today · calendar (day cards + month grid/list) · ideas · editor · settings
+  features/   login (+ reset-password) · today · calendar (days / week / month) · ideas · notes · editor · settings
 supabase/
   migrations/ …init.sql, …server_secrets.sql, …countdown.sql  (all applied)
   functions/  mytasks-send-reminders            (deployed)
@@ -54,9 +54,19 @@ supabase/
 - **Drag to reschedule** keeps time of day and length; dragging a repeating task moves just that occurrence (same detach rule).
 - Reminders: a DB trigger keeps `reminder_jobs` in sync with each task → `pg_cron` calls the Edge Function every minute → Web Push to every subscribed device.
 
+## Locked notes (end-to-end encryption)
+
+- Passphrase → **PBKDF2-SHA256, 600k iterations**, random 16-byte salt → **AES-256-GCM** key, non-extractable, **memory only**.
+- Each save uses a fresh 96-bit IV; AAD = `user_id:note_id`, so ciphertext can't be moved to another note or account.
+- Supabase stores only ciphertext + IV per note, and salt / iteration count / a verifier per user (`mytasks.note_keys`).
+  A database constraint rejects any locked row that contains plaintext.
+- Auto-locks after 5 minutes idle, after 1 minute in the background, on reload and on sign-out.
+- **No recovery**: a forgotten passphrase means those notes can't be decrypted by anyone.
+- Tests: `npm run test:crypto` (wrong key, tampering, moved ciphertext, unicode, long notes).
+
 ## Next milestones
 
 1. ~~Calendar: swipeable day cards + Month (Grid heat map / List agenda)~~ ✅
 2. ~~Desktop layout: day cards row + Unscheduled panel (drag with `@angular/cdk`)~~ ✅
 3. ~~Week view, multi-day banners, "Up next" + countdown strip~~ ✅
-4. Notes with end-to-end encrypted locked notes (next)
+4. ~~Notes with end-to-end encrypted locked notes~~ ✅
