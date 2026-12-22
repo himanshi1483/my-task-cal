@@ -4,6 +4,7 @@ import { Shell } from './shell/shell';
 
 export const routes: Routes = [
   { path: 'login', canActivate: [guestGuard], loadComponent: () => import('./features/login/login').then((m) => m.Login) },
+  { path: 'reset-password', loadComponent: () => import('./features/login/reset-password').then((m) => m.ResetPassword) },
   {
     path: '',
     component: Shell,
