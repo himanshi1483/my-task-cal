@@ -145,7 +145,7 @@ export class Today {
   }
 
   protected open(i: TaskInstance): void {
-    void this.router.navigate(['/task', i.task.id]);
+    void this.router.navigate(['/task', i.task.id], { queryParams: i.occurrenceKey ? { occ: i.occurrenceKey } : {} });
   }
 
   protected async quickAdd(): Promise<void> {
