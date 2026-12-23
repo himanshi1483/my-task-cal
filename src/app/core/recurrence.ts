@@ -107,3 +107,7 @@ export function addDays(d: Date, days: number): Date {
   r.setDate(r.getDate() + days);
   return r;
 }
+
+/** Local date as yyyy-mm-dd (the value of <input type="date">) */
+const pad = (n: number) => String(n).padStart(2, '0');
+export const toDateInput = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;

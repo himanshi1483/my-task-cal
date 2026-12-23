@@ -3,6 +3,7 @@ import { DatePipe } from '@angular/common';
 import { CdkDrag, CdkDragDrop, CdkDropList } from '@angular/cdk/drag-drop';
 import { Router } from '@angular/router';
 import { TaskInstance } from '../../core/models';
+import { toDateInput } from '../../core/recurrence';
 import { TasksStore } from '../../core/tasks.store';
 import { TaskRow } from '../../shared/task-row';
 import { SpanBanner } from '../../shared/span-banner';
@@ -109,7 +110,7 @@ export class DayCard {
   }
 
   protected open(i: TaskInstance): void {
-    void this.router.navigate(['/task', i.task.id], { queryParams: i.occurrenceKey ? { occ: i.occurrenceKey } : {} });
+    void this.router.navigate(['/task', i.task.id], { queryParams: i.occurrenceKey ? { occ: i.occurrenceKey } : i.span ? { day: toDateInput(this.date()) } : {} });
   }
 
   /** A task dropped here from another day (or from Unscheduled) moves to this day. */

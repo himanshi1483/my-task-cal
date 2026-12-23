@@ -3,6 +3,7 @@ import { DatePipe } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth';
 import { TaskInstance } from '../../core/models';
+import { toDateInput } from '../../core/recurrence';
 import { TasksStore } from '../../core/tasks.store';
 import { TaskRow } from '../../shared/task-row';
 import { SpanBanner } from '../../shared/span-banner';
@@ -225,7 +226,7 @@ export class Today {
   }
 
   protected open(i: TaskInstance): void {
-    void this.router.navigate(['/task', i.task.id], { queryParams: i.occurrenceKey ? { occ: i.occurrenceKey } : {} });
+    void this.router.navigate(['/task', i.task.id], { queryParams: i.occurrenceKey ? { occ: i.occurrenceKey } : i.span ? { day: toDateInput(this.store.now()) } : {} });
   }
 
   protected async quickAdd(): Promise<void> {
