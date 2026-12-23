@@ -18,6 +18,10 @@ type Mode = 'signin' | 'signup' | 'reset';
           <button type="button" class="link" (click)="switch('signin')">Back to sign in</button>
         } @else {
           <h2 class="display">{{ heading() }}</h2>
+          @if (google() && mode() !== 'reset') {
+            <button type="button" class="google" [disabled]="busy()" (click)="withGoogle()">Continue with Google</button>
+            <div class="or" aria-hidden="true">or use email</div>
+          }
           <form (submit)="$event.preventDefault(); submit()" novalidate>
             <label for="email">Email</label>
             <input id="email" type="email" inputmode="email" autocomplete="email" required
@@ -71,6 +75,13 @@ type Mode = 'signin' | 'signup' | 'reset';
       background: var(--hero-soft); color: inherit; font-size: 16px; outline: none; width: 100%;
     }
     input:focus { border-color: var(--hero-time); }
+    .google {
+      min-height: 48px; border: none; border-radius: 24px; background: var(--hero-text); color: var(--hero);
+      font-weight: 500; font-size: 16px;
+    }
+    .google:disabled { opacity: 0.6; }
+    .or { display: flex; align-items: center; gap: 12px; font-size: 13px; opacity: 0.8; }
+    .or::before, .or::after { content: ''; flex: 1; border-top: 1px solid currentColor; opacity: 0.35; }
     .pw { position: relative; }
     .pw input { padding-right: 72px; }
     .show {
@@ -97,7 +108,9 @@ export class Login {
   protected readonly password = signal('');
   protected readonly showPw = signal(false);
   protected readonly busy = signal(false);
-  protected readonly error = signal<string | null>(null);
+  protected readonly error = signal<string | null>(this.auth.oauthError());
+  /** Shown only once the provider is enabled in Supabase */
+  protected readonly google = signal(false);
   protected readonly sent = signal<string | null>(null);
 
   protected readonly heading = computed(
@@ -111,6 +124,22 @@ export class Login {
     if (this.mode() === 'reset') return okEmail;
     return okEmail && this.password().length >= (this.mode() === 'signup' ? 8 : 1);
   });
+
+  constructor() {
+    this.auth.oauthError.set(null); // show it once
+    void this.auth.googleEnabled().then((on) => this.google.set(on));
+  }
+
+  protected async withGoogle(): Promise<void> {
+    this.busy.set(true);
+    this.error.set(null);
+    const err = await this.auth.signInWithGoogle();
+    if (err) {
+      this.error.set(err);
+      this.busy.set(false);
+    }
+    // otherwise the browser is already on its way to Google
+  }
 
   protected switch(mode: Mode): void {
     this.mode.set(mode);
