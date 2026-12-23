@@ -71,7 +71,7 @@ interface Banner {
     .head { display: none; }
     .banner {
       border: none; border-radius: 10px; padding: 8px 12px; display: flex; justify-content: space-between; gap: 10px;
-      align-items: center; text-align: left; font-size: 14px; font-weight: 400; min-height: 40px;
+      align-items: center; text-align: left; font-size: 14px; font-weight: 500; min-height: 40px;
     }
     .bt { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .br { flex-shrink: 0; font-size: 12px; font-weight: 400; opacity: 0.85; }
@@ -82,8 +82,8 @@ interface Banner {
     .col.today { border: 2px solid var(--accent); }
     .col.past { opacity: 0.55; }
     .row-date { width: 44px; flex-shrink: 0; display: flex; flex-direction: column; }
-    .dow { font-size: 12px; font-weight: 400; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
-    .num { font-size: 24px; font-weight: 400; line-height: 1.1; }
+    .dow { font-size: 12px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+    .num { font-size: 24px; font-weight: 500; line-height: 1.1; }
     .today .num { color: var(--accent); }
     .chips { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
     .chip-t {
@@ -91,7 +91,7 @@ interface Banner {
       text-align: left; font-size: 14px; min-height: 36px;
     }
     .chip-t.done { opacity: 0.55; text-decoration: line-through; }
-    .ct { flex-shrink: 0; font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
+    .ct { flex-shrink: 0; font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
     .cn { flex: 1; min-width: 0; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .free { font-size: 13px; color: var(--muted); padding-top: 8px; }
     .work { background: var(--work-bg); color: var(--work-fg); }

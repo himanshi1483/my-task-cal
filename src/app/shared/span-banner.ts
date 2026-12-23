@@ -16,7 +16,7 @@ import { TaskInstance, TaskList } from '../core/models';
     .banner {
       width: 100%; min-height: 36px; border: none; border-radius: 10px; padding: 6px 12px;
       display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left;
-      font-size: 14px; font-weight: 400;
+      font-size: 14px; font-weight: 500;
     }
     .title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .day { flex-shrink: 0; font-size: 12px; font-weight: 400; opacity: 0.85; }

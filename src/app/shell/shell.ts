@@ -34,7 +34,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
       display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: var(--tap);
       padding: 6px 0; text-decoration: none; color: var(--muted); font-size: 12px; font-weight: 400;
     }
-    .nav a.active { color: var(--accent); font-weight: 400; }
+    .nav a.active { color: var(--accent); font-weight: 500; }
 
     @media (min-width: 900px) {
       .shell { flex-direction: row; }
@@ -43,7 +43,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
         display: flex; flex-direction: column; gap: 2px; padding: 24px 16px;
         border-top: none; border-right: 1px solid var(--border);
       }
-      .brand { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 400; padding: 0 12px 20px; }
+      .brand { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 500; padding: 0 12px 20px; }
       .brand img { border-radius: 8px; }
       .nav a { flex-direction: row; gap: 10px; padding: 0 12px; border-radius: 10px; font-size: 14px; }
       .nav a.active { background: var(--hero); color: var(--hero-text); }
