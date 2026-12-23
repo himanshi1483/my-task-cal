@@ -87,6 +87,20 @@ export class TasksStore {
       .sort((a, b) => a.start_at!.localeCompare(b.start_at!));
   });
 
+  /**
+   * One-off tasks from earlier days that were never ticked off, oldest first.
+   * Repeating tasks don't pile up here (a missed daily task would add a row every day).
+   * A multi-day task still running today is not overdue — it shows as a banner instead.
+   */
+  readonly overdue = computed<TaskInstance[]>(() => {
+    const today = startOfDay(this.now()).getTime();
+    return this.activeTasks()
+      .filter((t) => t.kind === 'task' && !!t.start_at && !t.repeat_freq && t.status !== 'done')
+      .filter((t) => Date.parse(t.start_at!) < today && (t.end_at ? Date.parse(t.end_at) : Date.parse(t.start_at!)) <= today)
+      .sort((a, b) => a.start_at!.localeCompare(b.start_at!))
+      .map((task) => ({ task, start: task.start_at, end: task.end_at, occurrenceKey: null, done: false }));
+  });
+
   /** Tasks with no date at all (the "anytime" bucket). */
   readonly unscheduled = computed(() =>
     this.activeTasks().filter((t) => t.kind === 'task' && !t.start_at),

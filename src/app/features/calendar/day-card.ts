@@ -68,7 +68,7 @@ import { formatDuration } from './calendar-utils';
     .top { display: flex; justify-content: space-between; align-items: flex-start; }
     .top > div { display: flex; flex-direction: column; }
     .num { font-size: 88px; }
-    .month { font-size: 13px; font-weight: 400; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+    .month { font-size: 13px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
     .load { display: flex; flex-direction: column; gap: 6px; }
     .labels { display: flex; justify-content: space-between; font-size: 13px; opacity: 0.85; }
     .banners { display: flex; flex-direction: column; gap: 6px; margin-top: -4px; }

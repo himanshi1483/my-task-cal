@@ -44,9 +44,9 @@ import type { CheckItem } from '../../core/note-crypto';
     .done .text { text-decoration: line-through; color: var(--muted); }
     .x { width: 36px; height: 36px; border: none; background: none; color: var(--muted); opacity: 0.6; display: flex; align-items: center; justify-content: center; }
     .x:hover, .x:focus-visible { opacity: 1; }
-    .add { align-self: flex-start; border: none; background: none; color: var(--accent); font-weight: 400; min-height: var(--tap); padding: 0; font-size: 15px; }
+    .add { align-self: flex-start; border: none; background: none; color: var(--accent); font-weight: 500; min-height: var(--tap); padding: 0; font-size: 15px; }
     .meta { margin: 0; font-size: 13px; color: var(--muted); }
-    .linkish { border: none; background: none; padding: 0; color: var(--accent); font-weight: 400; font-size: 13px; }
+    .linkish { border: none; background: none; padding: 0; color: var(--accent); font-weight: 500; font-size: 13px; }
   `,
 })
 export class Checklist {

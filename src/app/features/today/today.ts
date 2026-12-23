@@ -69,6 +69,23 @@ import { Task } from '../../core/models';
         <p class="muted">Loading…</p>
       }
 
+      @if (overdue().length) {
+        <section class="card block overdue" aria-labelledby="od-h">
+          <div class="od-head">
+            <h2 id="od-h">Overdue <span class="od-count">{{ overdue().length }}</span></h2>
+            @if (overdue().length > 1) {
+              <button type="button" class="od-all" (click)="moveAllToToday()">Move all to today</button>
+            }
+          </div>
+          @for (i of overdue(); track i.task.id) {
+            <div class="od-row">
+              <app-task-row class="od-task" [item]="i" [list]="listFor(i)" [showDay]="true" (toggle)="store.toggleDone($event)" (open)="open($event)" />
+              <button type="button" class="od-move" [attr.aria-label]="'Move to today: ' + i.task.title" (click)="store.moveToDay(i, store.now())">Today</button>
+            </div>
+          }
+        </section>
+      }
+
       <section class="card block" aria-labelledby="sched-h">
         <h2 id="sched-h">Schedule</h2>
         @for (i of timed(); track i.task.id + (i.occurrenceKey ?? '')) {
@@ -111,9 +128,9 @@ import { Task } from '../../core/models';
     .progress { display: flex; flex-direction: column; gap: 6px; }
     .labels { display: flex; justify-content: space-between; font-size: 13px; opacity: 0.85; }
     .next { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 18px; background: var(--hero-soft); }
-    .next-label { font-size: 12px; font-weight: 400; letter-spacing: 0.08em; text-transform: uppercase; color: var(--hero-time); }
+    .next-label { font-size: 12px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--hero-time); }
     .next-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-    .next-title { font-size: 16px; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .next-title { font-size: 16px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .next-when { font-size: 13px; opacity: 0.8; }
     .block { padding: 16px 14px 10px 6px; }
     .countdowns { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; scroll-snap-type: x proximity; }
@@ -122,12 +139,21 @@ import { Task } from '../../core/models';
       flex: 0 0 auto; min-width: 140px; max-width: 200px; scroll-snap-align: start; border-radius: var(--radius-panel);
       padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; text-decoration: none; color: var(--text);
     }
-    .cd-num { font-size: 34px; font-weight: 400; line-height: 1; color: var(--accent); }
+    .cd-num { font-size: 34px; font-weight: 500; line-height: 1; color: var(--accent); }
     .cd-unit { font-size: 13px; color: var(--muted); }
-    .cd-title { margin-top: 6px; font-size: 15px; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cd-title { margin-top: 6px; font-size: 15px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .cd-date { font-size: 12px; color: var(--muted); }
     .banners { display: flex; flex-direction: column; gap: 6px; }
-    h2 { font-size: 18px; font-weight: 400; margin: 0 0 4px 12px; }
+    h2 { font-size: 18px; font-weight: 500; margin: 0 0 4px 12px; }
+    .overdue { border-color: color-mix(in srgb, var(--time) 35%, var(--border)); }
+    .od-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .overdue h2 { color: var(--time); display: flex; align-items: center; gap: 8px; }
+    .od-count { font-size: 12px; font-weight: 500; padding: 1px 8px; border-radius: 10px; background: color-mix(in srgb, var(--time) 14%, transparent); }
+    .od-all, .od-move {
+      border: none; background: none; color: var(--accent); font-weight: 500; font-size: 13px; min-height: 40px; padding: 0 8px; flex-shrink: 0;
+    }
+    .od-row { display: flex; align-items: center; }
+    .od-task { flex: 1; min-width: 0; }
     .empty, .muted { margin: 6px 12px 10px; color: var(--muted); font-size: 14px; }
     .error { color: var(--time); font-size: 14px; margin: 0 4px; }
     .quick {
@@ -186,6 +212,12 @@ export class Today {
     if (mins < 60) return `in ${mins} min`;
     const h = Math.floor(mins / 60);
     return `in ${h}h${mins % 60 ? ' ' + (mins % 60) + 'm' : ''}`;
+  }
+
+  protected readonly overdue = computed(() => this.store.overdue());
+
+  protected async moveAllToToday(): Promise<void> {
+    for (const i of this.overdue()) await this.store.moveToDay(i, this.store.now());
   }
 
   protected listFor(i: TaskInstance) {

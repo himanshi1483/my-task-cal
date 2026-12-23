@@ -85,21 +85,21 @@ import { VaultSheet } from './vault-sheet';
     :host { display: block; max-width: 760px; margin: 0 auto; }
     .page { padding: 12px 16px 24px; display: flex; flex-direction: column; gap: 12px; min-height: calc(100dvh - var(--nav-h)); }
     .bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .link { border: none; background: none; min-height: var(--tap); font-weight: 400; color: var(--accent); padding: 0; }
+    .link { border: none; background: none; min-height: var(--tap); font-weight: 500; color: var(--accent); padding: 0; }
     .status { font-size: 12px; color: var(--muted); }
     .tools { display: flex; gap: 6px; }
     .tool { width: var(--tap); height: var(--tap); border-radius: 22px; border: 1px solid var(--border); background: var(--surface); display: flex; align-items: center; justify-content: center; }
     .tool[aria-pressed='true'] { color: var(--accent); border-color: var(--accent); }
     .tool.on { background: var(--hero); color: var(--hero-time); border-color: var(--hero); }
     .enc { margin: 0; display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); }
-    .title { border: none; outline: none; background: transparent; font-size: 28px; font-weight: 400; padding: 0; width: 100%; }
+    .title { border: none; outline: none; background: transparent; font-size: 28px; font-weight: 500; padding: 0; width: 100%; }
     .body { flex: 1; min-height: 50vh; border: none; outline: none; background: transparent; resize: none; font-size: 16px; line-height: 1.6; padding: 0; }
     .sealed-panel { padding: 24px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
-    .sealed-panel h1 { font-size: 26px; font-weight: 400; }
+    .sealed-panel h1 { font-size: 26px; font-weight: 500; }
     .sealed-panel p, .muted { margin: 0; opacity: 0.85; }
     .warn { border-radius: var(--radius-panel); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
     .warn p { margin: 0; font-size: 14px; }
-    .warn strong { font-weight: 400; }
+    .warn strong { font-weight: 500; }
     .row { display: flex; gap: 8px; justify-content: flex-end; }
     .foot { margin-top: auto; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; padding-top: 16px; }
     .stamp { margin: 0; font-size: 12px; line-height: 1.6; color: var(--muted); }

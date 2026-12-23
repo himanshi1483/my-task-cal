@@ -25,7 +25,9 @@ import { TaskInstance, TaskList } from '../core/models';
       <a class="body" [href]="'/task/' + item().task.id" (click)="$event.preventDefault(); open.emit(item())">
         <span class="title">{{ item().task.title }}</span>
         <span class="meta">
-          @if (item().task.all_day && item().start) {
+          @if (showDay() && item().start) {
+            <span class="time">{{ item().start | date: 'EEE d MMM' }}@if (!item().task.all_day) { · {{ item().start | date: 'H:mm' }}}</span>
+          } @else if (item().task.all_day && item().start) {
             <span class="time">All day</span>
           } @else if (item().start) {
             <span class="time">
@@ -61,7 +63,7 @@ import { TaskInstance, TaskList } from '../core/models';
     :host-context(.hero) .box { border-color: rgba(255, 255, 255, 0.7); }
     :host-context(.hero) .done .box { background: #fff; border-color: #fff; color: var(--hero); }
     .body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; text-decoration: none; }
-    .title { font-size: 16px; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .title { font-size: 16px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .done .title { text-decoration: line-through; opacity: 0.55; }
     .meta { display: flex; gap: 8px; align-items: center; font-size: 12px; }
     .anytime { color: var(--muted); }
@@ -72,6 +74,8 @@ import { TaskInstance, TaskList } from '../core/models';
 export class TaskRow {
   readonly item = input.required<TaskInstance>();
   readonly list = input<TaskList | undefined>(undefined);
+  /** Show the date before the time (used for overdue tasks from earlier days). */
+  readonly showDay = input(false);
   readonly toggle = output<TaskInstance>();
   readonly open = output<TaskInstance>();
   protected readonly hasReminder = computed(() => this.item().task.remind_minutes_before.length > 0);
