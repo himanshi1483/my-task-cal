@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { RepeatFreq, Task, TaskKind } from '../../core/models';
@@ -25,6 +26,7 @@ const PRIORITIES = ['None', 'Low', 'Medium', 'High'];
 /** Create / edit a task or idea. Route: /task/new or /task/:id (bound via withComponentInputBinding). */
 @Component({
   selector: 'app-editor',
+  imports: [DatePipe],
   template: `
     <form class="page" (submit)="$event.preventDefault(); save()">
       <section class="hero head">
@@ -52,15 +54,22 @@ const PRIORITIES = ['None', 'Low', 'Medium', 'High'];
             }
             @if (date()) {
               <button type="button" class="toggle" role="switch" [attr.aria-checked]="allDay()" (click)="allDay.set(!allDay())">All day</button>
+              <button type="button" class="toggle" role="switch" [attr.aria-checked]="showMultiDay()" (click)="toggleMultiDay()">Multi-day</button>
               <button type="button" class="toggle" (click)="date.set('')">No date</button>
             }
           </div>
-          @if (date()) {
+          @if (date() && showMultiDay()) {
             <div class="when">
-              <label for="end-date" class="until">Until</label>
+              <label for="end-date" class="until">Ends</label>
               <input id="end-date" type="date" [min]="date()" [value]="endDate() || date()" (input)="endDate.set($any($event.target).value)" />
               @if (multiDay()) { <span class="days-pill">{{ dayCount() }} days</span> }
             </div>
+            @if (looksLikeDaily()) {
+              <div class="suggest" role="note">
+                <p>This is <b>one block</b> from {{ date() | date: 'EEE d MMM' }} {{ startTime() }} to {{ endDate() | date: 'EEE d MMM' }} {{ endTime() }}, so every day in between is fully booked.</p>
+                <button type="button" class="btn hero-btn sm" (click)="makeDaily()">Make it {{ startTime() }}–{{ endTime() }} every day instead</button>
+              </div>
+            }
           }
         } @else {
           <p class="hint">Ideas have no date. Give it one later and it becomes a task.</p>
@@ -93,6 +102,17 @@ const PRIORITIES = ['None', 'Low', 'Medium', 'High'];
               <button type="button" class="chip" [attr.aria-pressed]="repeat() === r.value" (click)="repeat.set(r.value)">{{ r.label }}</button>
             }
           </div>
+          @if (repeat()) {
+            <div class="repeat-until">
+              <label for="repeat-until">Until</label>
+              <input id="repeat-until" type="date" [min]="date()" [value]="repeatUntil()" (input)="repeatUntil.set($any($event.target).value)" />
+              @if (repeatUntil()) {
+                <button type="button" class="linkish" (click)="repeatUntil.set('')">Clear</button>
+              } @else {
+                <span class="hint-muted">No end date</span>
+              }
+            </div>
+          }
         </section>
         <section class="card panel">
           <span class="label">Countdown</span>
@@ -153,6 +173,14 @@ const PRIORITIES = ['None', 'Low', 'Medium', 'High'];
     .toggle[aria-checked='true'] { background: var(--hero-time); color: var(--hero); }
     .hint { margin: 0; font-size: 14px; opacity: 0.85; }
     .until { font-size: 14px; font-weight: 500; opacity: 0.85; }
+    .suggest { margin-top: 12px; padding: 12px 14px; border-radius: 18px; background: var(--hero-soft); display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+    .suggest p { margin: 0; font-size: 14px; line-height: 1.4; }
+    .suggest b { font-weight: 500; color: var(--hero-time); }
+    .sm { min-height: 40px; padding: 0 16px; font-size: 14px; }
+    .repeat-until { display: flex; align-items: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+    .repeat-until label { font-size: 14px; font-weight: 500; color: var(--muted); }
+    .repeat-until input { min-height: 44px; padding: 0 12px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; }
+    .linkish { border: none; background: none; padding: 0 4px; min-height: 40px; color: var(--accent); font-weight: 500; font-size: 14px; }
     .days-pill { padding: 6px 12px; border-radius: 14px; font-size: 13px; font-weight: 500; background: var(--hero-time); color: var(--hero); }
     .panel { border-radius: var(--radius-panel); padding: 16px; display: flex; flex-direction: column; gap: 10px; }
     .label { font-family: var(--font-display); font-size: 16px; font-weight: 500; }
@@ -204,6 +232,14 @@ export class Editor {
   );
   protected readonly listId = signal<string | null>(null);
   protected readonly repeat = signal<RepeatFreq | null>(null);
+  /** Last day a repeating task happens (inclusive); '' = repeats forever */
+  protected readonly repeatUntil = signal('');
+  /** The multi-day "Ends" date is hidden until asked for, so it isn't mistaken for "repeat until" */
+  protected readonly showMultiDay = signal(false);
+  /** A timed block spanning several days usually means "same time every day" */
+  protected readonly looksLikeDaily = computed(
+    () => this.multiDay() && !this.allDay() && !!this.startTime() && !!this.endTime() && this.endTime() > this.startTime() && !this.repeat(),
+  );
   protected readonly remind = signal<number[]>([]);
   protected readonly priority = signal(0);
   protected readonly saving = signal(false);
@@ -245,9 +281,25 @@ export class Editor {
       this.endDate.set(lastDay && s && toDateInput(lastDay) > toDateInput(s) ? toDateInput(lastDay) : '');
       this.listId.set(t.list_id);
       this.repeat.set(t.repeat_freq);
+      this.repeatUntil.set(t.repeat_until ? toDateInput(new Date(t.repeat_until)) : '');
+      this.showMultiDay.set(!!this.endDate());
       this.remind.set([...t.remind_minutes_before]);
       this.priority.set(t.priority);
     });
+  }
+
+  protected toggleMultiDay(): void {
+    const on = !this.showMultiDay();
+    this.showMultiDay.set(on);
+    if (!on) this.endDate.set('');
+  }
+
+  /** Turn an accidental multi-day block into a daily repeat ending on that last day. */
+  protected makeDaily(): void {
+    this.repeat.set('daily');
+    this.repeatUntil.set(this.endDate());
+    this.endDate.set('');
+    this.showMultiDay.set(false);
   }
 
   protected setDate(v: string): void {
@@ -293,6 +345,8 @@ export class Editor {
       all_day: hasDate && (this.allDay() || !this.startTime()),
       countdown: hasDate && this.countdown(),
       repeat_freq: hasDate ? this.repeat() : null,
+      // inclusive: the series runs through the end of the chosen day
+      repeat_until: hasDate && this.repeat() && this.repeatUntil() ? new Date(`${this.repeatUntil()}T23:59:59`).toISOString() : null,
       remind_minutes_before: hasDate ? this.remind() : [],
       priority: this.priority() as Task['priority'],
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
