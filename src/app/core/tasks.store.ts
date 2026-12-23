@@ -73,10 +73,33 @@ export class TasksStore {
         const overlaps = s < to.getTime() && (e > from.getTime() || (s >= from.getTime() && s < to.getTime()));
         if (!overlaps) continue;
         const span = spanOf(s, e, from);
-        out.push(span ? { ...inst, span } : inst);
+        if (!span || task.repeat_freq) {
+          out.push(span ? { ...inst, span } : inst);
+          continue;
+        }
+        if (this.isDayRemoved(task.id, from)) continue;
+        // count only the days that are left: "Day 3 of 4"
+        const removed = this.removedDays(task);
+        const before = removed.filter((d) => d < from).length;
+        out.push({ ...inst, span: { day: span.day - before, of: span.of - removed.length } });
       }
     }
     return out.sort((a, b) => (a.start ?? '').localeCompare(b.start ?? ''));
+  }
+
+  private isDayRemoved(taskId: string, day: Date): boolean {
+    return this.occurrenceIndex().get(`${taskId}|${startOfDay(day).getTime()}`)?.status === 'archived';
+  }
+
+  /** Days taken out of the middle of a one-off multi-day task (stored as archived occurrences keyed by local midnight). */
+  removedDays(task: Task): Date[] {
+    const range = dayRange(task);
+    if (!range || task.repeat_freq) return [];
+    return this.occurrences()
+      .filter((o) => o.task_id === task.id && o.status === 'archived')
+      .map((o) => new Date(o.original_start))
+      .filter((d) => d > range.first && d < range.last)
+      .sort((a, b) => a.getTime() - b.getTime());
   }
 
   /** Upcoming tasks marked "count down", soonest first (today and later). */
@@ -176,6 +199,38 @@ export class TasksStore {
     this.upsertOccurrenceLocal(row as TaskOccurrence);
     const { error } = await this.sb.from('task_occurrences').upsert(row, { onConflict: 'task_id,original_start' });
     if (error) this.fail(error.message);
+  }
+
+  /**
+   * Take one day out of a one-off multi-day task. The first or last day shortens the task, so its start,
+   * reminders and countdown stay true; a day in the middle leaves a gap that can be restored.
+   */
+  async removeDay(task: Task, day: Date): Promise<void> {
+    const range = dayRange(task);
+    const target = startOfDay(day);
+    if (!range || task.repeat_freq || target < range.first || target > range.last) return;
+    const gone = (d: Date) => d.getTime() === target.getTime() || this.isDayRemoved(task.id, d);
+    let { first, last } = range;
+    while (first <= last && gone(first)) first = addDays(first, 1);
+    while (last >= first && gone(last)) last = addDays(last, -1);
+    if (first > last) return this.deleteTask(task.id);
+    if (first.getTime() === range.first.getTime() && last.getTime() === range.last.getTime()) {
+      return this.skipOccurrence(task.id, target.toISOString());
+    }
+    return this.updateTask(task.id, trimTo(task, first, last));
+  }
+
+  async restoreDay(taskId: string, day: Date): Promise<void> {
+    const key = startOfDay(day);
+    const prev = this.occurrences();
+    this.occurrences.update((all) =>
+      all.filter((o) => !(o.task_id === taskId && new Date(o.original_start).getTime() === key.getTime())),
+    );
+    const { error } = await this.sb.from('task_occurrences').delete().eq('task_id', taskId).eq('original_start', key.toISOString());
+    if (error) {
+      this.occurrences.set(prev);
+      this.fail(error.message);
+    }
   }
 
   /** "Just this one": take one occurrence out of the series and save it as its own one-off task. */
@@ -317,6 +372,37 @@ function upsertById<T extends { id: string; deleted_at: string | null }>(sig: Wr
     const rest = all.filter((r) => r.id !== row.id);
     return row.deleted_at ? rest : [...rest, row];
   });
+}
+
+/** First and last calendar day a task covers; null when it has no date or fits in one day. */
+export function dayRange(task: Task): { first: Date; last: Date } | null {
+  if (!task.start_at || !task.end_at) return null;
+  const s = Date.parse(task.start_at);
+  const first = startOfDay(new Date(s));
+  // the end is exclusive: finishing exactly at midnight doesn't cover the next day
+  const last = startOfDay(new Date(Math.max(s, Date.parse(task.end_at) - 1)));
+  return first < last ? { first, last } : null;
+}
+
+/** New start/end when a multi-day task is shortened to first…last, keeping its clock times. */
+function trimTo(task: Task, first: Date, last: Date): Pick<Task, 'start_at' | 'end_at'> {
+  if (task.all_day) {
+    return { start_at: first.toISOString(), end_at: first < last ? addDays(last, 1).toISOString() : null };
+  }
+  const range = dayRange(task)!;
+  const at = (day: Date, clock: Date) =>
+    new Date(day.getFullYear(), day.getMonth(), day.getDate(), clock.getHours(), clock.getMinutes());
+  const oldStart = new Date(task.start_at!);
+  const oldEnd = new Date(task.end_at!);
+  const endsAtMidnight = startOfDay(oldEnd).getTime() === oldEnd.getTime();
+  let start = at(first, oldStart);
+  let end = endsAtMidnight ? addDays(last, 1) : at(last, oldEnd);
+  // overnight tasks (22:00 to 02:00): keep the part that falls on the remaining day
+  if (end <= start) {
+    if (first.getTime() > range.first.getTime()) start = first;
+    else end = addDays(last, 1);
+  }
+  return { start_at: start.toISOString(), end_at: end.toISOString() };
 }
 
 /** For a task running from s to e (ms), which calendar day `day` is of how many — null if it fits in one day. */

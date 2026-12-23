@@ -37,7 +37,7 @@ interface Banner {
         </button>
       }
 
-      @for (b of banners(); track b.item.task.id + (b.item.occurrenceKey ?? '')) {
+      @for (b of banners(); track b.item.task.id + (b.item.occurrenceKey ?? '') + b.colStart) {
         <button type="button" class="banner" [class]="'banner ' + colorOf(b.item)"
           [style.grid-column]="b.colStart + ' / ' + b.colEnd" [style.grid-row]="b.lane + 1"
           (click)="openTask.emit(b.item)" [attr.aria-label]="b.item.task.title + ', ' + b.rangeLabel">
@@ -159,35 +159,40 @@ export class WeekView {
 
   /** Multi-day items in this week, each placed once across the columns it covers, stacked into lanes. */
   protected readonly banners = computed<Banner[]>(() => {
-    const seen = new Map<string, { item: TaskInstance; first: number; last: number }>();
+    // one banner per unbroken run of days (a removed day splits it)
+    const runs: { key: string; item: TaskInstance; first: number; last: number }[] = [];
     for (let c = 0; c < 7; c++) {
       const date = addDays(startOfDay(this.weekStart()), c);
       for (const i of this.store.instancesOn(date)) {
         if (!i.span) continue;
         const key = i.task.id + (i.occurrenceKey ?? '');
-        const hit = seen.get(key);
+        const hit = runs.find((r) => r.key === key && r.last === c - 1);
         if (hit) hit.last = c;
-        else seen.set(key, { item: i, first: c, last: c });
+        else runs.push({ key, item: i, first: c, last: c });
       }
     }
     const placed: Banner[] = [];
     const laneEnds: number[] = [];
-    for (const { item, first, last } of [...seen.values()].sort((a, b) => a.first - b.first)) {
+    for (const { item, first, last } of runs.sort((a, b) => a.first - b.first)) {
       let lane = laneEnds.findIndex((end) => end < first);
       if (lane === -1) lane = laneEnds.push(last) - 1;
       else laneEnds[lane] = last;
-      placed.push({ item, colStart: first + 1, colEnd: last + 2, lane: lane + 1, rangeLabel: this.rangeLabel(item) });
+      placed.push({ item, colStart: first + 1, colEnd: last + 2, lane: lane + 1, rangeLabel: this.rangeLabel(item, addDays(startOfDay(this.weekStart()), first)) });
     }
     return placed;
   });
 
   protected readonly laneCount = computed(() => Math.max(0, ...this.banners().map((b) => b.lane)));
 
-  private rangeLabel(i: TaskInstance): string {
-    const s = new Date(i.start!);
-    const e = i.end ? new Date(new Date(i.end).getTime() - (i.task.all_day ? 1 : 0)) : s;
+  /** Dates of the unbroken run containing `from` (removed days split a task into runs). */
+  private rangeLabel(i: TaskInstance, from: Date): string {
+    const removed = this.store.removedDays(i.task);
+    const before = removed.filter((d) => d < from).at(-1);
+    const after = removed.find((d) => d > from);
+    const s = before ? addDays(before, 1) : new Date(i.start!);
+    const e = after ? addDays(after, -1) : i.end ? new Date(new Date(i.end).getTime() - (i.task.all_day ? 1 : 0)) : s;
     const fmt = (d: Date) => `${d.getDate()} ${d.toLocaleDateString(undefined, { month: 'short' })}`;
-    return `${fmt(s)} – ${fmt(e)}`;
+    return fmt(s) === fmt(e) ? fmt(s) : `${fmt(s)} – ${fmt(e)}`;
   }
 
   protected readonly timeLabel = instanceTimeLabel;

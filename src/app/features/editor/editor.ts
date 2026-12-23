@@ -2,11 +2,10 @@ import { DatePipe } from '@angular/common';
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { RepeatFreq, Task, TaskKind } from '../../core/models';
-import { describeRepeat, sameDays, WEEKDAYS, WEEKEND } from '../../core/recurrence';
-import { TasksStore } from '../../core/tasks.store';
+import { describeRepeat, sameDays, toDateInput, WEEKDAYS, WEEKEND } from '../../core/recurrence';
+import { dayRange, TasksStore } from '../../core/tasks.store';
 
 const pad = (n: number) => String(n).padStart(2, '0');
-const toDateInput = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const toTimeInput = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
 const REMINDERS = [
@@ -155,10 +154,37 @@ const PRIORITIES = ['None', 'Low', 'Medium', 'High'];
         </div>
       </section>
 
+      @if (removedDays().length) {
+        <section class="card panel">
+          <span class="label">Removed days</span>
+          <div class="chips">
+            @for (d of removedDays(); track d.getTime()) {
+              <button type="button" class="chip" [attr.aria-label]="'Restore ' + (d | date: 'EEE d MMM')"
+                (click)="store.restoreDay(existing()!.id, d)">{{ d | date: 'EEE d MMM' }} · Restore</button>
+            }
+          </div>
+        </section>
+      }
+
       @if (existing()) {
         <button type="button" class="btn ghost danger" (click)="remove()">Delete</button>
       }
     </form>
+
+    @if (askDay()) {
+      <div class="scrim" (click)="askDay.set(false)"></div>
+      <section class="sheet card" role="dialog" aria-modal="true" aria-labelledby="day-h">
+        <h2 id="day-h" class="display">Delete…</h2>
+        <label for="del-day" class="hint-muted">Which day?</label>
+        <input id="del-day" class="del-day" type="date" [min]="span()!.min" [max]="span()!.max" [value]="deleteDay()"
+          (input)="deleteDay.set($any($event.target).value)" />
+        <button type="button" class="btn primary" [disabled]="!deleteDayOk()" (click)="removeOneDay()">
+          {{ deleteDayOk() ? 'Just ' + (deleteDay() | date: 'EEE d MMM') : 'Pick a day in this task' }}
+        </button>
+        <button type="button" class="btn ghost danger" (click)="removeAll()">The whole task</button>
+        <button type="button" class="btn ghost link-btn" (click)="askDay.set(false)">Cancel</button>
+      </section>
+    }
 
     @if (askScope(); as action) {
       <div class="scrim" (click)="askScope.set(null)"></div>
@@ -221,6 +247,7 @@ const PRIORITIES = ['None', 'Low', 'Medium', 'High'];
       width: min(440px, calc(100% - 32px)); z-index: 21; border-radius: var(--radius-card); padding: 20px;
       display: flex; flex-direction: column; gap: 10px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25);
     }
+    .del-day { min-height: 48px; padding: 0 14px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 16px; }
     .sheet h2 { font-size: 20px; font-weight: 500; }
     .link-btn { border: none; background: transparent; }
   `,
@@ -230,6 +257,9 @@ export class Editor {
   readonly id = input<string>('new');
   /** Query param: which occurrence of a repeating task was opened (ISO start) */
   readonly occ = input<string | undefined>(undefined);
+
+  /** Query param: which day of a multi-day task was opened (yyyy-mm-dd) */
+  readonly day = input<string | undefined>(undefined);
 
   protected readonly store = inject(TasksStore);
   private readonly router = inject(Router);
@@ -287,6 +317,21 @@ export class Editor {
   protected readonly priority = signal(0);
   protected readonly saving = signal(false);
   protected readonly askScope = signal<'save' | 'delete' | null>(null);
+  /** Delete sheet for a one-off multi-day task: one day or everything */
+  protected readonly askDay = signal(false);
+  protected readonly deleteDay = signal('');
+  /** Saved first/last day of a one-off multi-day task, as date-input values */
+  protected readonly span = computed(() => {
+    const t = this.existing();
+    const r = t && !t.repeat_freq ? dayRange(t) : null;
+    return r ? { min: toDateInput(r.first), max: toDateInput(r.last) } : null;
+  });
+  protected readonly removedDays = computed(() => (this.existing() ? this.store.removedDays(this.existing()!) : []));
+  protected readonly deleteDayOk = computed(() => {
+    const d = this.deleteDay();
+    const s = this.span();
+    return !!s && !!d && d >= s.min && d <= s.max && !this.removedDays().some((x) => toDateInput(x) === d);
+  });
   /** Editing one occurrence of a repeating task */
   private readonly occurrence = computed(() => (this.existing()?.repeat_freq && this.occ() ? this.occ()! : null));
   protected readonly occDateLabel = computed(() =>
@@ -435,7 +480,23 @@ export class Editor {
     const t = this.existing();
     if (!t) return;
     if (this.occurrence()) return this.askScope.set('delete');
-    await this.store.deleteTask(t.id);
+    const s = this.span();
+    if (s) {
+      const d = this.day();
+      this.deleteDay.set(d && d >= s.min && d <= s.max ? d : s.min);
+      return this.askDay.set(true);
+    }
+    await this.removeAll();
+  }
+
+  protected async removeAll(): Promise<void> {
+    await this.store.deleteTask(this.existing()!.id);
+    this.close();
+  }
+
+  protected async removeOneDay(): Promise<void> {
+    if (!this.deleteDayOk()) return;
+    await this.store.removeDay(this.existing()!, new Date(`${this.deleteDay()}T00:00`));
     this.close();
   }
 
