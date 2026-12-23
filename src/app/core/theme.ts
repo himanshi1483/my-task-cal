@@ -1,11 +1,20 @@
 import { effect, Injectable, signal } from '@angular/core';
 
-export type ThemeName = 'ink' | 'midnight' | 'sage' | 'plum';
-export const THEMES: { id: ThemeName; label: string }[] = [
-  { id: 'ink', label: 'Ink' },
-  { id: 'midnight', label: 'Midnight' },
-  { id: 'sage', label: 'Sage & Terracotta' },
-  { id: 'plum', label: 'Plum & Peach' },
+export type ThemeName =
+  | 'ink' | 'sage' | 'plum' | 'apricot' | 'rose' | 'ocean'
+  | 'midnight' | 'espresso' | 'forest' | 'plum-night';
+
+export const THEMES: { id: ThemeName; label: string; dark: boolean }[] = [
+  { id: 'ink', label: 'Ink', dark: false },
+  { id: 'apricot', label: 'Apricot', dark: false },
+  { id: 'rose', label: 'Rose', dark: false },
+  { id: 'plum', label: 'Plum & Peach', dark: false },
+  { id: 'sage', label: 'Sage', dark: false },
+  { id: 'ocean', label: 'Ocean', dark: false },
+  { id: 'midnight', label: 'Midnight', dark: true },
+  { id: 'plum-night', label: 'Plum Night', dark: true },
+  { id: 'espresso', label: 'Espresso', dark: true },
+  { id: 'forest', label: 'Forest', dark: true },
 ];
 
 const KEY = 'mytasks.theme';

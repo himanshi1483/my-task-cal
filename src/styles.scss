@@ -1,5 +1,6 @@
 /* MyTasks design tokens — matches the "Quiet Ink" design canvas.
-   Four themes, switched with <html data-theme="…">. Components only use these variables. */
+   Ten themes, switched with <html data-theme="…"> (or on any element, e.g. the theme previews in Settings).
+   Components only use these variables. Every theme passes WCAG AA (4.5:1) for its text/background pairs. */
 
 :root,
 [data-theme='ink'] {
@@ -88,6 +89,138 @@
   --health-bg: #fbe4ec; --health-fg: #86243f; --health: #c2416a;
   --personal-bg: #fce9de; --personal-fg: #8a3315; --personal: #d2603a;
   color-scheme: light;
+}
+
+[data-theme='apricot'] {
+  --heat-0: #f1e6da; --heat-1: #fbdcc4; --heat-2: #f6b98f; --heat-3: #e8915c; --heat-4: #b14a14;
+  --bg: #fbf5ef;
+  --surface: #fffdfa;
+  --border: #efe3d6;
+  --text: #2a1f17;
+  --muted: #6b5c50;
+  --track: #f1e6da;
+  --accent: #b14a14;
+  --on-accent: #ffffff;
+  --time: #1f6b66;
+  --hero: #3a2418;
+  --hero-text: #ffffff;
+  --hero-time: #ffc48f;
+  --hero-soft: rgba(255, 255, 255, 0.14);
+  --work-bg: #fde6d6; --work-fg: #8a3510; --work: #c25418;
+  --home-bg: #e0f0ec; --home-fg: #1f5a54; --home: #2f8278;
+  --health-bg: #f3e4f1; --health-fg: #6b2a62; --health: #a3478f;
+  --personal-bg: #fff0c9; --personal-fg: #6e4a00; --personal: #c08a00;
+  color-scheme: light;
+}
+
+[data-theme='rose'] {
+  --heat-0: #f3e6e7; --heat-1: #f9d6df; --heat-2: #f0aec0; --heat-3: #dc7d98; --heat-4: #a8325a;
+  --bg: #fbf6f6;
+  --surface: #ffffff;
+  --border: #f0e2e3;
+  --text: #2a1a1e;
+  --muted: #6c565c;
+  --track: #f3e6e7;
+  --accent: #a8325a;
+  --on-accent: #ffffff;
+  --time: #8a4f12;
+  --hero: #4a1d2e;
+  --hero-text: #ffffff;
+  --hero-time: #ffc2c9;
+  --hero-soft: rgba(255, 255, 255, 0.14);
+  --work-bg: #f6e0e8; --work-fg: #7a2140; --work: #b0365f;
+  --home-bg: #e3efe9; --home-fg: #285a43; --home: #3d8a66;
+  --health-bg: #ece6f6; --health-fg: #4b3577; --health: #7559b3;
+  --personal-bg: #fbe8d9; --personal-fg: #83420f; --personal: #c56a1d;
+  color-scheme: light;
+}
+
+[data-theme='ocean'] {
+  --heat-0: #e4eef1; --heat-1: #cfe8ee; --heat-2: #9fd0dc; --heat-3: #5fb0c4; --heat-4: #0e6e86;
+  --bg: #f3f7f8;
+  --surface: #ffffff;
+  --border: #dde8eb;
+  --text: #13232a;
+  --muted: #526570;
+  --track: #e4eef1;
+  --accent: #0e6e86;
+  --on-accent: #ffffff;
+  --time: #b93d0b;
+  --hero: #0f2f3d;
+  --hero-text: #ffffff;
+  --hero-time: #ffb27a;
+  --hero-soft: rgba(255, 255, 255, 0.14);
+  --work-bg: #dceff4; --work-fg: #0b4d5e; --work: #0e6e86;
+  --home-bg: #e2f2e6; --home-fg: #1f5b33; --home: #2f8a4f;
+  --health-bg: #ece7f8; --health-fg: #46307a; --health: #6f55b8;
+  --personal-bg: #fdeadd; --personal-fg: #8d3a12; --personal: #d0612a;
+  color-scheme: light;
+}
+
+[data-theme='espresso'] {
+  --heat-0: #2a221e; --heat-1: #3d2c22; --heat-2: #5e3f2b; --heat-3: #93613c; --heat-4: #f2a65a;
+  --bg: #171210;
+  --surface: #221b18;
+  --border: #3a2f2a;
+  --text: #f2ebe6;
+  --muted: #b3a59b;
+  --track: #2a221e;
+  --accent: #f2a65a;
+  --on-accent: #2a1708;
+  --time: #8fd0c0;
+  --hero: #3a2a22;
+  --hero-text: #ffffff;
+  --hero-time: #ffc48f;
+  --hero-soft: rgba(255, 255, 255, 0.12);
+  --work-bg: #3b2a1e; --work-fg: #ffd9b5; --work: #f2a65a;
+  --home-bg: #1d3531; --home-fg: #b8eadf; --home: #5cc8b0;
+  --health-bg: #33253a; --health-fg: #e5cff0; --health: #c08ad8;
+  --personal-bg: #3d2420; --personal-fg: #ffcfc4; --personal: #f08a72;
+  color-scheme: dark;
+}
+
+[data-theme='forest'] {
+  --heat-0: #1f2b23; --heat-1: #22402e; --heat-2: #2d5e40; --heat-3: #469063; --heat-4: #7fd29b;
+  --bg: #0f1612;
+  --surface: #18211b;
+  --border: #2a382f;
+  --text: #e8f0ea;
+  --muted: #9db0a3;
+  --track: #1f2b23;
+  --accent: #7fd29b;
+  --on-accent: #0c2014;
+  --time: #f5b98a;
+  --hero: #1f3a2b;
+  --hero-text: #ffffff;
+  --hero-time: #f5c6a8;
+  --hero-soft: rgba(255, 255, 255, 0.12);
+  --work-bg: #1c3a2a; --work-fg: #c3f0d2; --work: #7fd29b;
+  --home-bg: #3a2e19; --home-fg: #f3dcae; --home: #e0b04f;
+  --health-bg: #2c2540; --health-fg: #d9cdf7; --health: #a690ea;
+  --personal-bg: #3d241b; --personal-fg: #ffd0bd; --personal: #f59a76;
+  color-scheme: dark;
+}
+
+[data-theme='plum-night'] {
+  --heat-0: #2b2033; --heat-1: #3d2a3a; --heat-2: #5e3b4a; --heat-3: #a35f55; --heat-4: #ffb27a;
+  --bg: #1a1220;
+  --surface: #241a2b;
+  --border: #3a2c44;
+  --text: #f3ecf5;
+  --muted: #b5a6bd;
+  --track: #2b2033;
+  --accent: #ffb27a;
+  --on-accent: #2a1408;
+  --time: #f7a8c4;
+  --hero: #3b2440;
+  --hero-text: #ffffff;
+  --hero-time: #ffc48f;
+  --hero-soft: rgba(255, 255, 255, 0.12);
+  --work-bg: #3b2a45; --work-fg: #e6d1ff; --work: #b98af0;
+  --home-bg: #1c3533; --home-fg: #b8eadf; --home: #5cc8b0;
+  --health-bg: #452338; --health-fg: #ffd0e3; --health: #f07aa8;
+  --personal-bg: #45281c; --personal-fg: #ffd6bd; --personal: #ffb27a;
+  color-scheme: dark;
 }
 
 :root {
