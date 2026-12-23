@@ -3,13 +3,15 @@ import { DatePipe } from '@angular/common';
 import { TaskInstance } from '../../core/models';
 import { addDays, startOfDay } from '../../core/recurrence';
 import { TasksStore } from '../../core/tasks.store';
-import { sameDay } from './calendar-utils';
+import { instanceTimeLabel, sameDay } from './calendar-utils';
 
 interface WeekDay {
   date: Date;
   items: TaskInstance[];
   isToday: boolean;
   isPast: boolean;
+  /** Multi-day items covering this day, e.g. 'All day · Trip' (so it never reads as Free) */
+  covering: string[];
 }
 
 interface Banner {
@@ -57,7 +59,12 @@ interface Banner {
                 <span class="cn">{{ i.task.title }}</span>
               </button>
             } @empty {
-              <span class="free">Free</span>
+              @if (d.covering.length) {
+                <!-- covered by a multi-day banner: not free -->
+                <span class="free busy">{{ d.covering.join(' · ') }}</span>
+              } @else {
+                <span class="free">Free</span>
+              }
             }
           </span>
         </div>
@@ -94,6 +101,7 @@ interface Banner {
     .ct { flex-shrink: 0; font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
     .cn { flex: 1; min-width: 0; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .free { font-size: 13px; color: var(--muted); padding-top: 8px; }
+    .busy { color: var(--text); font-weight: 500; }
     .work { background: var(--work-bg); color: var(--work-fg); }
     .home { background: var(--home-bg); color: var(--home-fg); }
     .health { background: var(--health-bg); color: var(--health-fg); }
@@ -142,6 +150,7 @@ export class WeekView {
       return {
         date,
         items: this.store.instancesOn(date).filter((x) => !x.span),
+        covering: this.store.instancesOn(date).filter((x) => x.span).map((x) => `${instanceTimeLabel(x)} · ${x.task.title}`),
         isToday: sameDay(date, today),
         isPast: date < today,
       };
@@ -181,11 +190,7 @@ export class WeekView {
     return `${fmt(s)} – ${fmt(e)}`;
   }
 
-  protected timeLabel(i: TaskInstance): string {
-    if (!i.start || i.task.all_day) return 'All day';
-    const d = new Date(i.start);
-    return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
-  }
+  protected readonly timeLabel = instanceTimeLabel;
 
   protected colorOf(i: TaskInstance): string {
     const l = i.task.list_id ? this.store.listsById().get(i.task.list_id) : undefined;

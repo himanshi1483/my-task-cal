@@ -1,4 +1,24 @@
+import type { TaskInstance } from '../../core/models';
 import { addDays, startOfDay } from '../../core/recurrence';
+
+const hm = (iso: string) => {
+  const d = new Date(iso);
+  return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
+
+/**
+ * One time label for every view, so Week, Month and Day agree.
+ * A multi-day block reads "From 10:00" on its first day, "Until 13:00" on its last, "All day" in between.
+ */
+export function instanceTimeLabel(i: TaskInstance): string {
+  if (i.span && !i.task.all_day && i.start) {
+    if (i.span.day === 1) return `From ${hm(i.start)}`;
+    if (i.span.day === i.span.of && i.end) return `Until ${hm(i.end)}`;
+    return 'All day';
+  }
+  if (!i.start || i.task.all_day) return 'All day';
+  return hm(i.start);
+}
 
 /** "2h 30m", "45m", "3h" */
 export function formatDuration(minutes: number): string {

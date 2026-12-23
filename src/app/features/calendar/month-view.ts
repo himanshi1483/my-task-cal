@@ -3,7 +3,7 @@ import { DatePipe } from '@angular/common';
 import { TaskInstance } from '../../core/models';
 import { startOfDay } from '../../core/recurrence';
 import { TasksStore } from '../../core/tasks.store';
-import { daysBetween, endOfMonth, formatDuration, heatLevel, sameDay, startOfMonth } from './calendar-utils';
+import { daysBetween, endOfMonth, formatDuration, heatLevel, sameDay, instanceTimeLabel, startOfMonth } from './calendar-utils';
 
 interface DaySummary {
   date: Date;
@@ -185,11 +185,7 @@ export class MonthView {
     return `${d}${s.isToday ? ', today' : ''}, ${this.summaryLabel(s)}`;
   }
 
-  protected timeLabel(i: TaskInstance): string {
-    if (!i.start || i.task.all_day) return 'All day';
-    const d = new Date(i.start);
-    return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
-  }
+  protected readonly timeLabel = instanceTimeLabel;
 
   protected dotColor(i: TaskInstance): string {
     const l = i.task.list_id ? this.store.listsById().get(i.task.list_id) : undefined;
