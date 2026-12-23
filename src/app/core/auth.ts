@@ -1,10 +1,13 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import type { Session } from '@supabase/supabase-js';
+import { environment } from '../../environments/environment';
 import { SupabaseService } from './supabase';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
+  /** Why a Google sign-in came back without a session. Read first, before Supabase or the router clean the URL. */
+  readonly oauthError = signal(readOAuthError());
   private readonly sb = inject(SupabaseService).client;
 
   readonly session = signal<Session | null>(null);
@@ -40,6 +43,27 @@ export class AuthService {
   /** Friendly message for the error, or null on success. */
   async signIn(email: string, password: string): Promise<string | null> {
     const { error } = await this.sb.auth.signInWithPassword({ email: email.trim(), password });
+    return error ? friendly(error.message) : null;
+  }
+
+  /** Is Google switched on in Supabase? Asked at run time so the button never leads to a raw error page. */
+  async googleEnabled(): Promise<boolean> {
+    try {
+      const res = await fetch(`${environment.supabaseUrl}/auth/v1/settings`, {
+        headers: { apikey: environment.supabasePublishableKey },
+      });
+      return res.ok && (await res.json())?.external?.google === true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Leaves the app for Google's account picker; on success the browser returns to /login already signed in. */
+  async signInWithGoogle(): Promise<string | null> {
+    const { error } = await this.sb.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: `${location.origin}/login`, queryParams: { prompt: 'select_account' } },
+    });
     return error ? friendly(error.message) : null;
   }
 
@@ -90,6 +114,15 @@ export const guestGuard: CanActivateFn = async () => {
   await auth.whenReady();
   return auth.user() ? router.createUrlTree(['/today']) : true;
 };
+
+/** Supabase reports a failed OAuth sign-in as ?error=… or #error=… on the return URL. */
+function readOAuthError(): string | null {
+  const params = [new URLSearchParams(location.search), new URLSearchParams(location.hash.slice(1))].find((p) => p.has('error'));
+  // expired email links also use #error=…, but always with an otp_* code
+  if (!params || params.get('error_code')?.startsWith('otp_')) return null;
+  if (params.get('error') === 'access_denied') return 'Google sign-in was cancelled, or this account is not on the allowed list.';
+  return 'Google sign-in did not work. Please try again.';
+}
 
 /** Map Supabase auth errors to plain language. */
 function friendly(message: string): string {

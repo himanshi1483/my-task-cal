@@ -3,7 +3,7 @@
 Personal tasks, ideas and calendar — one Angular PWA for phone and desktop, synced through Supabase.
 
 - **Frontend:** Angular 22 (standalone, signals, zoneless), Angular service worker (installable PWA + Web Push)
-- **Backend:** Supabase — Postgres in its own `mytasks` schema, email + password sign-in, Realtime sync, Edge Function for reminders
+- **Backend:** Supabase — Postgres in its own `mytasks` schema, email + password or Google sign-in, Realtime sync, Edge Function for reminders
 - **Design:** "Quiet Ink" canvas (ten themes: Ink, Apricot, Rose, Plum, Sage, Ocean; dark: Midnight, Plum Night, Espresso, Forest), Dosis typeface (Light, Regular, Medium)
 
 Built commercial-ready from day one: every table has `user_id` + row-level security, no personal data is hardcoded (timezone comes from the device), and every secret stays server-side.
@@ -23,6 +23,8 @@ The database schema and the reminder function are **already applied/deployed** t
    (Without this the app gets "schema must be one of…" errors.)
 2. **Email sign-in** — Supabase → Authentication → Sign In / Providers → **Email** must be enabled (it is by default).
    "Confirm email" on = new accounts get a confirmation link first; off = instant sign-up.
+   **Google (optional)** — enable **Google** on the same page with a Google Cloud OAuth client (type *Web application*, redirect URI
+   `https://<project-ref>.supabase.co/auth/v1/callback`). The button appears by itself once it is on. The client secret goes in Supabase only.
 3. **Redirect URLs** — Supabase → Authentication → URL Configuration: Site URL = your production URL
    (`https://my-task-cal.himanshi11dwivedi.workers.dev`); redirect URLs: that URL + `/**` and `http://localhost:4200/**`.
    Confirmation and password-reset emails link back here.
