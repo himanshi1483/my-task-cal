@@ -32,6 +32,8 @@ export interface Task {
   repeat_freq: RepeatFreq | null;
   repeat_interval: number;
   repeat_until: string | null;
+  /** Daily repeats only on these days (0 = Sunday … 6 = Saturday); null = every day */
+  repeat_days: number[] | null;
   remind_minutes_before: number[];
   /** Show a "N days to …" countdown card on Today */
   countdown: boolean;
