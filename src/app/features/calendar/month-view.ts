@@ -3,17 +3,18 @@ import { DatePipe } from '@angular/common';
 import { TaskInstance } from '../../core/models';
 import { startOfDay } from '../../core/recurrence';
 import { TasksStore } from '../../core/tasks.store';
-import { daysBetween, endOfMonth, formatDuration, heatLevel, sameDay, instanceTimeLabel, startOfMonth } from './calendar-utils';
+import { dayFill, daysBetween, diagonalFill, endOfMonth, formatDuration, instanceTimeLabel, sameDay, startOfMonth } from './calendar-utils';
 
 interface DaySummary {
   date: Date;
   items: TaskInstance[];
   booked: number;
-  level: number;
+  /** 0–1: share of the day that is booked */
+  fill: number;
   isToday: boolean;
 }
 
-/** Month tab: Grid (heat map + selected-day preview) or List (agenda; empty days collapse to one line). */
+/** Month tab: Grid (each day fills diagonally as it gets booked + selected-day preview) or List (agenda; empty days collapse to one line). */
 @Component({
   selector: 'app-month-view',
   imports: [DatePipe],
@@ -24,7 +25,7 @@ interface DaySummary {
           @for (d of weekdays; track $index) { <span class="dow" aria-hidden="true">{{ d }}</span> }
           @for (cell of cells(); track $index) {
             @if (cell) {
-              <button type="button" class="cell" [class]="'cell heat-' + cell.level"
+              <button type="button" class="cell" [style.background-image]="diagonal(cell.fill)"
                 [class.today]="cell.isToday" [class.selected]="isSelected(cell.date)"
                 [attr.aria-pressed]="isSelected(cell.date)" [attr.aria-label]="cellLabel(cell)"
                 (click)="selected.set(cell.date)">
@@ -35,8 +36,8 @@ interface DaySummary {
         </div>
         <div class="legend" aria-hidden="true">
           <span>Free</span>
-          @for (l of [0, 1, 2, 3, 4]; track l) { <span class="swatch" [class]="'swatch heat-' + l"></span> }
-          <span>Full</span>
+          @for (l of [0, 0.25, 0.5, 0.75, 1]; track l) { <span class="swatch" [style.background-image]="diagonal(l)"></span> }
+          <span>Full (8h+)</span>
         </div>
 
         @if (selectedSummary(); as s) {
@@ -95,15 +96,12 @@ interface DaySummary {
     .cell {
       aspect-ratio: 1; min-height: 44px; border-radius: 12px; border: 2px solid transparent; padding: 0;
       font-family: var(--font-display); font-size: 16px; font-weight: 500; font-variant-numeric: tabular-nums;
-      color: var(--text); background: var(--heat-0);
+      color: var(--text); background-color: var(--heat-0); background-origin: border-box;
     }
-    .heat-0 { background: var(--heat-0); } .heat-1 { background: var(--heat-1); }
-    .heat-2 { background: var(--heat-2); } .heat-3 { background: var(--heat-3); }
-    .heat-4 { background: var(--heat-4); color: var(--on-accent); }
     .cell.today { border-color: var(--time); }
     .cell.selected { border-color: var(--text); }
     .legend { display: flex; align-items: center; justify-content: flex-end; gap: 6px; font-size: 12px; color: var(--muted); }
-    .swatch { width: 14px; height: 14px; border-radius: 4px; }
+    .swatch { width: 18px; height: 18px; border-radius: 5px; background-color: var(--heat-0); }
     .preview { border-radius: var(--radius-panel); padding: 18px; display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
     .ph { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
     h2 { font-size: 22px; font-weight: 500; }
@@ -149,7 +147,7 @@ export class MonthView {
   private summarize(date: Date): DaySummary {
     const items = this.store.instancesOn(date);
     const booked = this.store.bookedMinutes(items, date);
-    return { date, items, booked, level: heatLevel(booked, items.length), isToday: sameDay(date, this.store.now()) };
+    return { date, items, booked, fill: dayFill(booked, items.length), isToday: sameDay(date, this.store.now()) };
   }
 
   /** Month cells, Monday-first, with null padding before day 1. */
@@ -186,6 +184,7 @@ export class MonthView {
   }
 
   protected readonly timeLabel = instanceTimeLabel;
+  protected readonly diagonal = diagonalFill;
 
   protected dotColor(i: TaskInstance): string {
     const l = i.task.list_id ? this.store.listsById().get(i.task.list_id) : undefined;

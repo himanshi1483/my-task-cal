@@ -182,7 +182,7 @@ export class TasksStore {
   async detachOccurrence(task: Task, occurrenceKey: string, patch: Partial<Task>): Promise<void> {
     const { id, user_id, created_at, updated_at, completed_at, ...rest } = task;
     void id; void user_id; void created_at; void updated_at; void completed_at;
-    const created = await this.addTask({ ...rest, ...patch, title: patch.title ?? task.title, repeat_freq: null, repeat_until: null, status: 'todo' });
+    const created = await this.addTask({ ...rest, ...patch, title: patch.title ?? task.title, repeat_freq: null, repeat_until: null, repeat_days: null, status: 'todo' });
     if (created) await this.skipOccurrence(task.id, occurrenceKey);
   }
 
@@ -197,7 +197,7 @@ export class TasksStore {
     const t = inst.task;
     let patch: Partial<Task>;
     if (!day) {
-      patch = { start_at: null, end_at: null, all_day: false, repeat_freq: null, remind_minutes_before: [] };
+      patch = { start_at: null, end_at: null, all_day: false, repeat_freq: null, repeat_days: null, remind_minutes_before: [] };
     } else {
       const from = inst.start ? new Date(inst.start) : null;
       const timed = !!from && !t.all_day;

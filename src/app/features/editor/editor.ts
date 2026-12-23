@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { RepeatFreq, Task, TaskKind } from '../../core/models';
+import { describeRepeat, sameDays, WEEKDAYS, WEEKEND } from '../../core/recurrence';
 import { TasksStore } from '../../core/tasks.store';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -14,13 +15,20 @@ const REMINDERS = [
   { label: '1 hour before', minutes: 60 },
   { label: '1 day before', minutes: 1440 },
 ];
-const REPEATS: { label: string; value: RepeatFreq | null }[] = [
-  { label: 'Never', value: null },
-  { label: 'Daily', value: 'daily' },
-  { label: 'Weekly', value: 'weekly' },
-  { label: 'Monthly', value: 'monthly' },
-  { label: 'Yearly', value: 'yearly' },
+type RepeatChoice = 'never' | 'daily' | 'weekdays' | 'weekends' | 'custom' | 'weekly' | 'monthly' | 'yearly';
+const REPEATS: { label: string; id: RepeatChoice }[] = [
+  { label: 'Never', id: 'never' },
+  { label: 'Daily', id: 'daily' },
+  { label: 'Weekdays', id: 'weekdays' },
+  { label: 'Weekends', id: 'weekends' },
+  { label: 'Pick days', id: 'custom' },
+  { label: 'Weekly', id: 'weekly' },
+  { label: 'Monthly', id: 'monthly' },
+  { label: 'Yearly', id: 'yearly' },
 ];
+/** Monday-first day pickers: [label, JS day number] */
+const DAY_PICKS: [string, number][] = [['M', 1], ['T', 2], ['W', 3], ['T', 4], ['F', 5], ['S', 6], ['S', 0]];
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const PRIORITIES = ['None', 'Low', 'Medium', 'High'];
 
 /** Create / edit a task or idea. Route: /task/new or /task/:id (bound via withComponentInputBinding). */
@@ -99,9 +107,18 @@ const PRIORITIES = ['None', 'Low', 'Medium', 'High'];
           <span class="label">Repeat</span>
           <div class="chips">
             @for (r of repeats; track r.label) {
-              <button type="button" class="chip" [attr.aria-pressed]="repeat() === r.value" (click)="repeat.set(r.value)">{{ r.label }}</button>
+              <button type="button" class="chip" [attr.aria-pressed]="repeatChoice() === r.id" (click)="pickRepeat(r.id)">{{ r.label }}</button>
             }
           </div>
+          @if (repeatChoice() === 'custom') {
+            <div class="days" role="group" aria-label="Repeat on these days">
+              @for (d of dayPicks; track $index) {
+                <button type="button" class="day" [attr.aria-pressed]="repeatDays()?.includes(d[1])" [attr.aria-label]="dayNames[d[1]]"
+                  (click)="toggleDay(d[1])">{{ d[0] }}</button>
+              }
+            </div>
+          }
+          @if (repeat()) { <p class="hint-muted">Repeats {{ repeatSummary() }}.</p> }
           @if (repeat()) {
             <div class="repeat-until">
               <label for="repeat-until">Until</label>
@@ -177,6 +194,12 @@ const PRIORITIES = ['None', 'Low', 'Medium', 'High'];
     .suggest p { margin: 0; font-size: 14px; line-height: 1.4; }
     .suggest b { font-weight: 500; color: var(--hero-time); }
     .sm { min-height: 40px; padding: 0 16px; font-size: 14px; }
+    .days { display: flex; gap: 6px; margin-top: 12px; }
+    .day {
+      width: 40px; height: 40px; border-radius: 20px; border: 1px solid var(--border); background: var(--surface);
+      font-size: 14px; font-weight: 500; color: var(--text); padding: 0;
+    }
+    .day[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
     .repeat-until { display: flex; align-items: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
     .repeat-until label { font-size: 14px; font-weight: 500; color: var(--muted); }
     .repeat-until input { min-height: 44px; padding: 0 12px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; }
@@ -213,6 +236,8 @@ export class Editor {
 
   protected readonly reminders = REMINDERS;
   protected readonly repeats = REPEATS;
+  protected readonly dayPicks = DAY_PICKS;
+  protected readonly dayNames = DAY_NAMES;
   protected readonly priorities = PRIORITIES;
 
   protected readonly existing = computed(() => this.store.tasks().find((t) => t.id === this.id()) ?? null);
@@ -232,6 +257,24 @@ export class Editor {
   );
   protected readonly listId = signal<string | null>(null);
   protected readonly repeat = signal<RepeatFreq | null>(null);
+  /** Days a daily repeat happens on (0 = Sun … 6 = Sat); null = every day */
+  protected readonly repeatDays = signal<number[] | null>(null);
+  /** "Pick days" stays selected even if the picked days happen to equal Mon–Fri */
+  private readonly customDays = signal(false);
+  protected readonly repeatChoice = computed<RepeatChoice>(() => {
+    const f = this.repeat();
+    if (!f) return 'never';
+    if (f !== 'daily') return f;
+    const days = this.repeatDays();
+    if (!days?.length) return 'daily';
+    if (this.customDays()) return 'custom';
+    if (sameDays(days, WEEKDAYS)) return 'weekdays';
+    if (sameDays(days, WEEKEND)) return 'weekends';
+    return 'custom';
+  });
+  protected readonly repeatSummary = computed(() =>
+    describeRepeat({ repeat_freq: this.repeat(), repeat_interval: 1, repeat_days: this.repeatDays() }),
+  );
   /** Last day a repeating task happens (inclusive); '' = repeats forever */
   protected readonly repeatUntil = signal('');
   /** The multi-day "Ends" date is hidden until asked for, so it isn't mistaken for "repeat until" */
@@ -251,9 +294,7 @@ export class Editor {
   );
   protected readonly repeatLabel = computed(() => {
     const t = this.existing();
-    if (!t?.repeat_freq) return '';
-    const unit = { daily: 'day', weekly: 'week', monthly: 'month', yearly: 'year' }[t.repeat_freq];
-    return t.repeat_interval > 1 ? `every ${t.repeat_interval} ${unit}s` : `every ${unit}`;
+    return t ? describeRepeat(t) : '';
   });
   private loadedFor: string | null = null;
 
@@ -281,11 +322,39 @@ export class Editor {
       this.endDate.set(lastDay && s && toDateInput(lastDay) > toDateInput(s) ? toDateInput(lastDay) : '');
       this.listId.set(t.list_id);
       this.repeat.set(t.repeat_freq);
+      this.repeatDays.set(t.repeat_days?.length ? [...t.repeat_days] : null);
+      this.customDays.set(!!t.repeat_days?.length && !sameDays(t.repeat_days, WEEKDAYS) && !sameDays(t.repeat_days, WEEKEND));
       this.repeatUntil.set(t.repeat_until ? toDateInput(new Date(t.repeat_until)) : '');
       this.showMultiDay.set(!!this.endDate());
       this.remind.set([...t.remind_minutes_before]);
       this.priority.set(t.priority);
     });
+  }
+
+  protected pickRepeat(id: RepeatChoice): void {
+    this.customDays.set(id === 'custom');
+    switch (id) {
+      case 'never': this.repeat.set(null); this.repeatDays.set(null); break;
+      case 'weekdays': this.repeat.set('daily'); this.repeatDays.set([...WEEKDAYS]); break;
+      case 'weekends': this.repeat.set('daily'); this.repeatDays.set([...WEEKEND]); break;
+      case 'custom': {
+        this.repeat.set('daily');
+        // start from the current choice, or the task's own weekday
+        const start = this.date() ? new Date(`${this.date()}T12:00`).getDay() : 1;
+        this.repeatDays.set(this.repeatDays()?.length ? [...this.repeatDays()!] : [start]);
+        break;
+      }
+      default: this.repeat.set(id); this.repeatDays.set(null);
+    }
+  }
+
+  protected toggleDay(day: number): void {
+    const cur = this.repeatDays() ?? [];
+    if (cur.includes(day)) {
+      if (cur.length > 1) this.repeatDays.set(cur.filter((d) => d !== day)); // keep at least one day
+    } else {
+      this.repeatDays.set([...cur, day].sort());
+    }
   }
 
   protected toggleMultiDay(): void {
@@ -297,6 +366,8 @@ export class Editor {
   /** Turn an accidental multi-day block into a daily repeat ending on that last day. */
   protected makeDaily(): void {
     this.repeat.set('daily');
+    this.repeatDays.set(null);
+    this.customDays.set(false);
     this.repeatUntil.set(this.endDate());
     this.endDate.set('');
     this.showMultiDay.set(false);
@@ -345,6 +416,7 @@ export class Editor {
       all_day: hasDate && (this.allDay() || !this.startTime()),
       countdown: hasDate && this.countdown(),
       repeat_freq: hasDate ? this.repeat() : null,
+      repeat_days: hasDate && this.repeat() === 'daily' && this.repeatDays()?.length ? [...this.repeatDays()!].sort() : null,
       // inclusive: the series runs through the end of the chosen day
       repeat_until: hasDate && this.repeat() && this.repeatUntil() ? new Date(`${this.repeatUntil()}T23:59:59`).toISOString() : null,
       remind_minutes_before: hasDate ? this.remind() : [],
@@ -387,7 +459,7 @@ export class Editor {
     const t = this.existing();
     const occ = this.occurrence();
     if (t && occ && scope === 'one') {
-      await this.store.detachOccurrence(t, occ, { ...patch, repeat_freq: null, remind_minutes_before: patch.remind_minutes_before });
+      await this.store.detachOccurrence(t, occ, { ...patch, repeat_freq: null, repeat_days: null, remind_minutes_before: patch.remind_minutes_before });
     } else if (t && occ && scope === 'all' && t.start_at && patch.start_at) {
       // Edited from one day: move the whole series by the same amount the user moved this day
       const delta = new Date(patch.start_at).getTime() - new Date(occ).getTime();

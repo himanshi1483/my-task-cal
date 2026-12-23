@@ -51,12 +51,22 @@ export function addMonths(d: Date, n: number): Date {
   return new Date(d.getFullYear(), d.getMonth() + n, 1);
 }
 
-/** Heat-map step 0–4 from booked minutes; any task at all is at least step 1. */
-export function heatLevel(bookedMinutes: number, itemCount: number): number {
-  const h = bookedMinutes / 60;
-  if (h <= 0) return itemCount ? 1 : 0;
-  if (h < 1.5) return 1;
-  if (h < 3) return 2;
-  if (h < 4.5) return 3;
-  return 4;
+/** A day with this much booked time is drawn completely full. */
+export const FULL_DAY_MINUTES = 8 * 60;
+
+/** How booked a day is, 0–1. Items without a duration (all-day, no end time) still show a small corner. */
+export function dayFill(bookedMinutes: number, itemCount: number): number {
+  if (!itemCount) return 0;
+  return Math.min(1, Math.max(0.08, bookedMinutes / FULL_DAY_MINUTES));
+}
+
+/**
+ * Diagonal fill rising from the bottom-left corner. The gradient stop is corrected so the filled AREA
+ * equals `fraction` (a corner triangle's area grows with the square of its height).
+ */
+export function diagonalFill(fraction: number): string {
+  if (fraction <= 0) return 'none';
+  const stop = fraction <= 0.5 ? Math.sqrt(fraction / 2) : 1 - Math.sqrt((1 - fraction) / 2);
+  const pct = (stop * 100).toFixed(1);
+  return `linear-gradient(to top right, var(--heat-2) ${pct}%, transparent ${pct}%)`;
 }
