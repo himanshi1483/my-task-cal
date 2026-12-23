@@ -36,11 +36,22 @@ import { THEMES, ThemeService } from '../../core/theme';
 
       <section class="card panel">
         <h2>Theme</h2>
-        <div class="chips">
-          @for (t of themes; track t.id) {
-            <button type="button" class="chip" [attr.aria-pressed]="theme.theme() === t.id" (click)="theme.theme.set(t.id)">{{ t.label }}</button>
-          }
-        </div>
+        @for (group of themeGroups; track group.label) {
+          <h3 class="group">{{ group.label }}</h3>
+          <div class="themes" role="radiogroup" [attr.aria-label]="group.label + ' themes'">
+            @for (t of group.items; track t.id) {
+              <button type="button" class="theme" role="radio" [attr.aria-checked]="theme.theme() === t.id" (click)="theme.theme.set(t.id)">
+                <!-- the preview carries its own data-theme, so it is drawn in that theme's colours -->
+                <span class="preview" [attr.data-theme]="t.id" aria-hidden="true">
+                  <span class="p-hero"><span class="p-num">23</span><span class="p-time"></span></span>
+                  <span class="p-row"><span class="p-dot"></span><span class="p-line"></span></span>
+                  <span class="p-row"><span class="p-dot on"></span><span class="p-line short"></span></span>
+                </span>
+                <span class="t-label">{{ t.label }}</span>
+              </button>
+            }
+          </div>
+        }
       </section>
 
       <section class="card panel">
@@ -72,6 +83,28 @@ import { THEMES, ThemeService } from '../../core/theme';
     h2 { font-size: 16px; font-weight: 500; }
     .muted { margin: 0; color: var(--muted); font-size: 14px; }
     .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .group { font-size: 12px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 6px 0 0; }
+    .themes { align-self: stretch; width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px; }
+    @media (min-width: 600px) { .themes { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); } }
+    .t-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .theme { border: none; background: none; padding: 0; display: flex; flex-direction: column; gap: 6px; align-items: stretch; text-align: left; color: var(--text); }
+    .preview {
+      display: flex; flex-direction: column; gap: 5px; padding: 6px; border-radius: 16px; background: var(--bg);
+      border: 1px solid var(--border); outline: 2px solid transparent; outline-offset: 2px; transition: outline-color 0.15s;
+    }
+    .theme[aria-checked='true'] .preview { outline-color: var(--accent); }
+    .theme:focus-visible { outline: none; }
+    .theme:focus-visible .preview { outline-color: var(--muted); }
+    .p-hero { height: 38px; border-radius: 10px; background: var(--hero); display: flex; align-items: flex-end; justify-content: space-between; padding: 4px 7px; }
+    .p-num { font-family: var(--font-display); font-weight: 300; font-size: 20px; line-height: 1; color: var(--hero-text); }
+    .p-time { width: 16px; height: 6px; border-radius: 3px; background: var(--hero-time); margin-bottom: 3px; }
+    .p-row { display: flex; align-items: center; gap: 5px; padding: 3px 4px; border-radius: 7px; background: var(--surface); }
+    .p-dot { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--muted); flex-shrink: 0; }
+    .p-dot.on { background: var(--accent); border-color: var(--accent); }
+    .p-line { height: 4px; flex: 1; border-radius: 2px; background: var(--time); opacity: 0.8; }
+    .p-line.short { flex: 0 0 55%; background: var(--muted); opacity: 0.5; }
+    .t-label { font-size: 13px; font-weight: 500; padding-left: 2px; }
+    .theme[aria-checked='true'] .t-label { color: var(--accent); }
     .lists { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
     .lists li { display: flex; align-items: center; gap: 10px; }
     .dot { width: 10px; height: 10px; border-radius: 5px; }
@@ -88,7 +121,10 @@ export class Settings {
   protected readonly store = inject(TasksStore);
   private readonly router = inject(Router);
 
-  protected readonly themes = THEMES;
+  protected readonly themeGroups = [
+    { label: 'Light', items: THEMES.filter((t) => !t.dark) },
+    { label: 'Dark', items: THEMES.filter((t) => t.dark) },
+  ];
   protected readonly colors: ListColor[] = ['work', 'home', 'health', 'personal'];
   protected readonly listName = signal('');
   protected readonly listColor = signal<ListColor>('work');
